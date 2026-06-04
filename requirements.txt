@@ -1,0 +1,6 @@
+# Runtime dependencies for the CLI and GUI.
+hidapi>=0.14.0
+click>=8.1
+# Build-only (not needed to run from source):
+#   pyinstaller   - package the standalone GUI binary
+#   pillow        - regenerate the app icon (tools/make_icon.py)

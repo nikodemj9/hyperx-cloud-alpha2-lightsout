@@ -1,0 +1,18 @@
+# HyperX Cloud Alpha 2 Wireless puck — user-writable hidraw access
+# VID 03f0 (HP, current HyperX vendor) / PID 08be (the "Controller" puck)
+# Required for the user-mode Python tool to open /dev/hidraw9 (iface 2, vendor control).
+
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="08be", \
+  MODE="0660", GROUP="plugdev", TAG+="uaccess", TAG+="systemd"
+
+SUBSYSTEM=="usb", ATTR{idVendor}=="03f0", ATTR{idProduct}=="08be", \
+  MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# After the app->ISP reboot the puck re-enumerates as the Sonix mask-ROM
+# bootloader 0c45:7160. The flash step talks to it over hidraw (feature reports);
+# the usb rule covers libusb access. Both needed for the write-zero workflow.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="7160", \
+  MODE="0660", GROUP="plugdev", TAG+="uaccess", TAG+="systemd"
+
+SUBSYSTEM=="usb", ATTR{idVendor}=="0c45", ATTR{idProduct}=="7160", \
+  MODE="0660", GROUP="plugdev", TAG+="uaccess"

@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-build/
+*.egg-info/
+.pytest_cache/
+
+# Build / release artifacts
+build/
+dist/
+*.deb
+*_amd64/

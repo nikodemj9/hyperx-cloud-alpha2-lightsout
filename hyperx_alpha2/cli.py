@@ -1,0 +1,149 @@
+"""Command-line interface for the puck lights-off tool."""
+from __future__ import annotations
+
+import time
+
+import click
+
+from . import protocol
+from . import device
+
+
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+def main() -> None:
+    """Turn the HyperX Cloud Alpha 2 Wireless puck LEDs on or off.
+
+    Examples:
+
+        hyperx-alpha2 dump          # list HID interfaces
+        hyperx-alpha2 off           # turn the dial ring dark (the main goal)
+        hyperx-alpha2 color red     # set ring to a named color
+        hyperx-alpha2 raw 44 02 00 00 00 00 ff   # send a custom report
+    """
+
+
+@main.command("dump")
+def cmd_dump() -> None:
+    """List every HID interface the puck exposes."""
+    for d in device.enumerate_puck():
+        print(d)
+
+
+@main.command("off")
+@click.option(
+    "--loop",
+    is_flag=True,
+    help="Use the older volatile ring-frame path and keep streaming it at ~5 Hz"
+    " until Ctrl+C. Not needed for the persistent brightness=0 path.",
+)
+@click.option(
+    "--interval-ms",
+    default=200,
+    show_default=True,
+    type=int,
+    help="Stream interval when --loop is set. NGenuity's captured cadence was 14.5ms"
+    " average with a 500ms worst-case gap; 200ms (5 Hz) is the comfortable middle.",
+)
+@click.option(
+    "--with-init",
+    is_flag=True,
+    help="Replay NGenuity's six one-shot startup commands (reports 0x10, 0x52, 0x40,"
+    " 0x20, 0x22, 0x42) before the lighting frames. One of these is likely the"
+    " 'host claims lighting control' signal that stops the puck's internal animation.",
+)
+def cmd_off(loop: bool, interval_ms: int, with_init: bool) -> None:
+    """Turn the dial ring LEDs off.
+
+    Default path sends the persistent brightness=0 report.
+    With --loop, uses the older volatile ring-frame stream until Ctrl+C.
+    """
+    if not loop:
+        frames = []
+        if with_init:
+            frames.extend(protocol.build_full_init())
+        frames.append(protocol.build_brightness(0))
+        device.send_sequence(frames)
+        click.echo("sent persistent brightness 0")
+        return
+
+    # Hold the dark state by streaming the ring-set pair NGenuity emits.
+    # NGenuity's baseline-idle traffic contains both 02-00 (ring-all) AND
+    # 02-01 (single-LED-0) frames. Streaming only one of them may not be enough.
+    keepalive_all    = protocol.build_ring_set_all((0, 0, 0))
+    keepalive_single = protocol.build_ring_set_single((0, 0, 0))
+    click.echo(f"streaming off pair at {1000/interval_ms:.1f} Hz per pair, Ctrl+C to stop")
+    h = device.open_vendor()
+    n = 0
+    try:
+        if with_init:
+            for f in protocol.build_full_init():
+                device.send_report(h, f)
+        device.send_report(h, protocol.build_lighting_handshake())
+        while True:
+            device.send_report(h, keepalive_all, sleep_after_ms=5)
+            device.send_report(h, keepalive_single, sleep_after_ms=interval_ms)
+            n += 2
+            if n % 100 == 0:
+                click.echo(f"  ...{n} frames sent")
+    except KeyboardInterrupt:
+        click.echo("\nstopped")
+    finally:
+        try:
+            h.close()
+        except Exception:
+            pass
+
+
+@main.command("bright")
+@click.argument("level", type=click.IntRange(0, 255))
+def cmd_bright(level: int) -> None:
+    """Set persistent LED brightness (0..255). level=0 turns lighting off.
+
+    Unlike the ring-color commands, brightness is persistent in firmware —
+    one frame and it sticks across host disconnect. This is the recommended
+    "lights off" path: `hyperx-alpha2 bright 0`.
+    """
+    device.send_sequence([protocol.build_brightness(level)])
+    click.echo(f"sent brightness {level}")
+
+
+@main.command("color")
+@click.argument("name")
+def cmd_color(name: str) -> None:
+    """Set the dial ring to a named color (red/green/blue/white/off)."""
+    presets = {
+        "red":   (0xFF, 0x00, 0x00),
+        "green": (0x6D, 0xD4, 0x00),  # NGenuity's preset, captured verbatim
+        "blue":  (0x00, 0x91, 0xFF),  # NGenuity's preset
+        "white": (0xFF, 0xFF, 0xFF),
+        "off":   (0x00, 0x00, 0x00),
+    }
+    if name not in presets:
+        raise click.UsageError(f"unknown color {name!r}; pick one of {list(presets)}")
+    rgb = presets[name]
+    device.send_sequence([
+        protocol.build_lighting_handshake(),
+        protocol.build_ring_set_all(rgb),
+        protocol.build_ring_set_single(rgb),
+    ])
+    click.echo(f"sent color {name} = RGB{rgb}")
+
+
+@main.command("raw")
+@click.argument("bytes_hex", nargs=-1, required=True)
+def cmd_raw(bytes_hex: tuple[str, ...]) -> None:
+    """Send a raw 64-byte report (pass each byte as a hex pair).
+
+    Example: hyperx-alpha2 raw 44 02 00 00 ff 00 00
+    """
+    try:
+        data = bytes(int(b, 16) for b in bytes_hex)
+    except ValueError as e:
+        raise click.UsageError(f"bad hex byte: {e}")
+    padded = protocol._pad(data)
+    device.send_sequence([padded])
+    click.echo(f"sent {len(bytes_hex)} bytes ({len(padded)}B padded)")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyperx-alpha2-lightsout"
+version = "0.1.0"
+description = "Control the HyperX Cloud Alpha 2 Wireless puck LEDs (dial ring + buttons) without NGenuity."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "peroxy" }]
+keywords = ["hyperx", "cloud-alpha-2", "led", "hid", "linux", "windows"]
+dependencies = ["hidapi>=0.14.0", "click>=8.1"]
+
+[project.urls]
+Homepage = "https://github.com/peroxy/hyperx-alpha2-lightsout"
+
+[project.scripts]
+hyperx-alpha2 = "hyperx_alpha2.cli:main"
+
+[tool.setuptools]
+packages = ["hyperx_alpha2"]

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="48" fill="#1f2430"/>
+  <!-- warm glow from the lit side -->
+  <circle cx="128" cy="92" r="78" fill="#ffd24a" opacity="0.18"/>
+  <!-- switch plate -->
+  <rect x="76" y="44" width="104" height="168" rx="16" fill="#e8eaf0" stroke="#c2c6d2" stroke-width="3"/>
+  <!-- mounting screws -->
+  <circle cx="128" cy="58" r="4.5" fill="#b6bac6"/>
+  <circle cx="128" cy="198" r="4.5" fill="#b6bac6"/>
+  <!-- rocker recess -->
+  <rect x="98" y="76" width="60" height="104" rx="11" fill="#cdd2dd"/>
+  <!-- rocker: top half lit (ON), bottom half off -->
+  <rect x="102" y="80" width="52" height="48" rx="9" fill="#ffd24a"/>
+  <rect x="102" y="128" width="52" height="48" rx="9" fill="#f4f6fa"/>
+  <!-- I / O marks -->
+  <line x1="128" y1="94" x2="128" y2="114" stroke="#7a5a00" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="128" cy="152" r="10" fill="none" stroke="#9aa0ad" stroke-width="6"/>
+</svg>
