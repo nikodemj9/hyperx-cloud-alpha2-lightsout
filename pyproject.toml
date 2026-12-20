@@ -9,7 +9,7 @@ description = "Control the HyperX Cloud Alpha 2 Wireless puck LEDs (dial ring + 
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "peroxy" }]
+authors = [{ name = "peroxy" }, { name = "nikodemj9" }]
 keywords = ["hyperx", "cloud-alpha-2", "led", "hid", "linux", "windows"]
 dependencies = ["hidapi>=0.14.0", "click>=8.1"]
 
@@ -21,7 +21,8 @@ gui = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/peroxy/hyperx-alpha2-lightsout"
+Homepage = "https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout"
+Upstream = "https://github.com/peroxy/hyperx-cloud-alpha2-lightsout"
 
 [project.scripts]
 hyperx-alpha2 = "hyperx_alpha2.cli:main"

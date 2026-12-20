@@ -16,43 +16,25 @@ the puck's HID protocol directly so you can:
 Available as a small **GUI** or a **CLI**, on Linux and Windows. The tray icon is
 Linux only.
 
+> This is a fork of [peroxy/hyperx-cloud-alpha2-lightsout](https://github.com/peroxy/hyperx-cloud-alpha2-lightsout)
+> (MIT). It replaces the Tkinter GUI with a NiceGUI app and adds the headset battery,
+> mic mute status and control, and the Linux tray icon. Credit for the original puck
+> protocol work and the CLI goes to its author.
+
 > Only the wireless **control puck** is supported (USB ID `03f0:08be`). Settings are
 > written to the puck and persist across reboots and unplugging.
 
 ## Install
 
-### Linux — `.deb` (Debian / Ubuntu)
-Download the `.deb` from the [latest release](https://github.com/peroxy/hyperx-alpha2-lightsout/releases/latest), then:
-
-```bash
-sudo apt install ./hyperx-alpha2-lightsout_*_amd64.deb
-```
-
-This installs the GUI, an application-menu launcher, and the udev rule that grants
-non-root device access (and adds you to the `plugdev` group). Replug the puck
-afterwards (log out/in if you were just added to `plugdev`). Launch it from your app
-menu or run `hyperx-alpha2-lightsout`.
-
-### Linux — other distros
-Download the standalone `hyperx-alpha2-lightsout` binary from the release, then:
-
-```bash
-chmod +x hyperx-alpha2-lightsout
-sudo cp udev/99-hyperx-alpha2.rules /etc/udev/rules.d/   # for non-root access
-sudo udevadm control --reload-rules && sudo udevadm trigger
-./hyperx-alpha2-lightsout
-```
-
-### Windows — `.exe`
-Download `hyperx-alpha2-lightsout.exe` from the release and run it. It's unsigned, so
-SmartScreen shows "Windows protected your PC" → click **More info → Run anyway**.
+There are no prebuilt packages for this fork yet. Run it from source (below), or
+[build your own](#build-from-source) standalone binary or Linux `.deb`.
 
 ### Run from source (CLI or GUI)
 The CLI works anywhere Python 3.9+ runs; the GUI needs Python 3.11+:
 
 ```bash
-git clone https://github.com/peroxy/hyperx-alpha2-lightsout.git
-cd hyperx-alpha2-lightsout
+git clone https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout.git
+cd hyperx-cloud-alpha2-lightsout
 python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
@@ -62,7 +44,15 @@ python gui/app.py --browser                     # GUI in your web browser
 python gui/app.py --demo                        # try the GUI without a puck
 ```
 
-On Linux, install the udev rule (see "other distros" above) and be in `plugdev`.
+### Linux: device access
+Install the udev rule so the puck can be used without root, and be in the `plugdev`
+group it grants access to:
+
+```bash
+sudo cp udev/99-hyperx-alpha2.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo usermod -aG plugdev $USER      # then log out/in; replug the puck
+```
 
 ## Usage
 
@@ -165,7 +155,11 @@ pyinstaller hyperx-alpha2-gui.spec         # -> dist/hyperx-alpha2-lightsout(.ex
 ```
 
 To build the Linux `.deb` (binary + udev rule + menu icon + launcher), see the
-packaging steps in [`packaging/`](packaging/build-deb.sh).
+packaging steps in [`packaging/`](packaging/build-deb.sh). Installing it also installs
+the udev rule and adds you to `plugdev`.
+
+A self-built Windows `.exe` is unsigned, so SmartScreen shows "Windows protected your
+PC" → click **More info → Run anyway**.
 
 ## Notes
 
