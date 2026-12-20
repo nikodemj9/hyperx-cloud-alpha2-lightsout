@@ -7,7 +7,7 @@ Raises TimeoutError if the headset is off or out of range.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import device
 
@@ -20,7 +20,7 @@ TIMEOUT_MS = 1000
 class Battery:
     percent: int
     charging: bool
-    raw: bytes = b""
+    raw: bytes = field(default=b"", compare=False, repr=False)
 
 
 def build_query() -> bytes:
