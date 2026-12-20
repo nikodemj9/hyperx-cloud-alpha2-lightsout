@@ -10,8 +10,11 @@ the puck's HID protocol directly so you can:
 
 - Turn the **dial ring** off or set its brightness (persists in firmware).
 - Set **per-button LED colors** or darken them (persists to flash, reversible).
+- Read the headset's **battery level** and **mic mute state**, and **mute or unmute
+  the mic from the PC**, from the CLI or a Linux **system tray icon**.
 
-Available as a small **GUI** or a **CLI**, on Linux and Windows.
+Available as a small **GUI** or a **CLI**, on Linux and Windows. The tray icon is
+Linux only.
 
 > Only the wireless **control puck** is supported (USB ID `03f0:08be`). Settings are
 > written to the puck and persist across reboots and unplugging.
@@ -93,6 +96,63 @@ python -m hyperx_alpha2.cli color blue     # permanent static ring color (flash)
 python -m hyperx_alpha2.cli rainbow        # restore factory rainbow wave
 python -m hyperx_alpha2.cli dump           # list the puck's HID interfaces
 ```
+
+Headset status and mic mute (the headset must be on and connected):
+
+```bash
+python -m hyperx_alpha2.cli battery        # e.g. "53%" or "87% (charging)"
+python -m hyperx_alpha2.cli mic            # print "muted" or "live"
+python -m hyperx_alpha2.cli mic mute       # also: unmute, toggle (prints the state read back)
+python -m hyperx_alpha2.cli tray           # system tray icon (Linux), see below
+python -m hyperx_alpha2.cli listen         # print raw puck reports (Linux), for debugging
+```
+
+These only read from the puck, except `mic mute|unmute|toggle`, which sends the same
+mute command NGenuity does. That command only changes the headset's mute state; this
+tool doesn't write anything to flash for it, and whether the headset keeps it across a
+power cycle hasn't been checked. They were developed and tested on Linux; `battery` and `mic`
+use the same HID access as the rest of the CLI, but haven't been tried on Windows.
+
+### Tray icon (Linux)
+
+```bash
+python -m hyperx_alpha2.cli tray           # add --notify for desktop notifications
+```
+
+Shows a mic icon (white = live, red with a slash = muted, grey = unknown), with the
+mic state and battery percent in the tooltip and menu, and a **Mute mic / Unmute mic**
+menu item. Mute and battery are read at startup, after the headset reconnects and
+every 30 seconds; pressing the headset's mute button updates the icon immediately.
+The last battery value is cached in
+`~/.config/hyperx-alpha2-lightsout/tray-state.json` and shown as "last seen" until the
+headset reports it. `--notify` adds a desktop notification when mute changes and a
+one-time "battery low" warning at 15%.
+
+It needs PyQt6 (already installed with the GUI requirements on Linux) and a tray host.
+On GNOME that means the AppIndicator extension (Ubuntu:
+`gnome-shell-extension-appindicator`). If the puck is attached to a virtual machine,
+Linux can't see it and the tray shows the last known state until it comes back.
+
+## Protocol notes
+
+Everything here was reverse engineered from USB captures; byte layouts for the puck's
+vendor interface (interface 2, usage page `0xFF13`, 64-byte reports):
+
+| Message | Bytes | Meaning |
+|---|---|---|
+| Battery query | `50 02` → `51 02 PP 00 xx 00 FF …` | `PP` = percent, bit 7 of byte 6 = charging |
+| Mic state query | `60 02` → `61 02 5A 00 MM 10 00 00 …` | `MM` = `01` muted, `00` live |
+| Mic mute set | `60 01 MM 10 00 00 00 11 00 00 80 01 10 01` | acked only, no event is sent back |
+| Event: mute button | `FB 0D 01` / `FB 0D 00` | muted / live |
+| Event: battery | `FB 13 00 PP` | percent, sent when it changes |
+| Event: charger | `FB 09 01` / `FB 09 00` | plugged in / unplugged |
+| Event: headset | `FB 0A 01` / `FB 0A 00` | connected / powered off |
+| Event: volume dial | `FB 19 NN` | dial position |
+
+The other bytes of the `61 02` reply and the other `FB` codes (`0E`, `10`, `17`, `18`,
+`1A`, `1D`) are not decoded. The battery query layout is also documented by the
+[HaloBattery](https://github.com/HeyOkay/HaloBattery) project; the rest comes from
+captures of NGenuity talking to the puck. Use `listen` to see the events yourself.
 
 ## Build from source
 
