@@ -6,7 +6,9 @@ closes — so callers never hold a device handle. Button writes persist to flash
 """
 from __future__ import annotations
 
-from . import buttons, device, protocol
+from typing import Sequence
+
+from . import buttons, device, protocol, ring
 
 RGB = tuple[int, int, int]
 
@@ -27,6 +29,42 @@ def set_brightness(level: int) -> None:
 
 def ring_off() -> None:
     set_brightness(0)
+
+
+def set_ring_color(color_or_leds: RGB | Sequence[RGB]) -> None:
+    """Store a permanent static ring color in flash and activate stored mode (M=6)."""
+    h = device.open_vendor()
+    try:
+        ring.set_static_color(h, color_or_leds)
+    finally:
+        h.close()
+
+
+def set_ring_rainbow(period: int = 0) -> None:
+    """Restore the factory rainbow wave ring mode (M=3). Writes flash."""
+    h = device.open_vendor()
+    try:
+        ring.set_mode(h, protocol.RingMode.RAINBOW, period=period)
+    finally:
+        h.close()
+
+
+def set_ring_color_volatile(color_or_leds: RGB | Sequence[RGB]) -> None:
+    """Send a volatile live ring frame (reverts after ~2 s idle)."""
+    h = device.open_vendor()
+    try:
+        ring.show_volatile_frame(h, color_or_leds)
+    finally:
+        h.close()
+
+
+def read_stored_ring_color() -> list[RGB] | None:
+    """Return the stored 21-LED static ring frame from flash, or None if unset."""
+    h = device.open_vendor()
+    try:
+        return ring.read_stored_frame(h)
+    finally:
+        h.close()
 
 
 def read_button_colors() -> list[RGB] | None:

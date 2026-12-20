@@ -1,12 +1,52 @@
 """Command-line interface for the puck lights-off tool."""
 from __future__ import annotations
 
+import re
 import time
 
 import click
 
-from . import protocol
+from . import control
 from . import device
+from . import protocol
+
+
+COLOR_PRESETS: dict[str, protocol.RGB] = {
+    "red": (0xFF, 0x00, 0x00),
+    "green": (0x6D, 0xD4, 0x00),  # NGenuity's preset, captured verbatim
+    "blue": (0x00, 0x91, 0xFF),   # NGenuity's preset
+    "white": (0xFF, 0xFF, 0xFF),
+    "off": (0x00, 0x00, 0x00),
+}
+
+
+def parse_color(value: str) -> protocol.RGB:
+    """Parse a preset name, hex color (#RRGGBB / RRGGBB), or R,G,B triplet."""
+    text = value.strip()
+    lower = text.lower()
+    if lower in COLOR_PRESETS:
+        return COLOR_PRESETS[lower]
+
+    if "," in text:
+        parts = [p.strip() for p in text.split(",")]
+        if len(parts) == 3:
+            try:
+                rgb = tuple(int(p) for p in parts)
+                if all(0 <= c <= 255 for c in rgb):
+                    return rgb  # type: ignore[return-value]
+            except ValueError:
+                pass
+        raise click.UsageError(f"invalid RGB color {value!r}; expected R,G,B with values 0..255")
+
+    hex_str = lower.removeprefix("#")
+    if re.fullmatch(r"[0-9a-f]{6}", hex_str):
+        raw = int(hex_str, 16)
+        return ((raw >> 16) & 0xFF, (raw >> 8) & 0xFF, raw & 0xFF)
+
+    raise click.UsageError(
+        f"unknown color {value!r}; pick one of {list(COLOR_PRESETS)}, "
+        "#RRGGBB, or R,G,B"
+    )
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
@@ -17,7 +57,8 @@ def main() -> None:
 
         hyperx-alpha2 dump          # list HID interfaces
         hyperx-alpha2 off           # turn the dial ring dark (the main goal)
-        hyperx-alpha2 color red     # set ring to a named color
+        hyperx-alpha2 color blue    # set permanent static ring color
+        hyperx-alpha2 rainbow       # restore factory rainbow wave
         hyperx-alpha2 raw 44 02 00 00 00 00 ff   # send a custom report
     """
 
@@ -109,24 +150,44 @@ def cmd_bright(level: int) -> None:
 
 @main.command("color")
 @click.argument("name")
-def cmd_color(name: str) -> None:
-    """Set the dial ring to a named color (red/green/blue/white/off)."""
-    presets = {
-        "red":   (0xFF, 0x00, 0x00),
-        "green": (0x6D, 0xD4, 0x00),  # NGenuity's preset, captured verbatim
-        "blue":  (0x00, 0x91, 0xFF),  # NGenuity's preset
-        "white": (0xFF, 0xFF, 0xFF),
-        "off":   (0x00, 0x00, 0x00),
-    }
-    if name not in presets:
-        raise click.UsageError(f"unknown color {name!r}; pick one of {list(presets)}")
-    rgb = presets[name]
-    device.send_sequence([
-        protocol.build_lighting_handshake(),
-        protocol.build_ring_set_all(rgb),
-        protocol.build_ring_set_single(rgb),
-    ])
-    click.echo(f"sent color {name} = RGB{rgb}")
+@click.option(
+    "--volatile",
+    is_flag=True,
+    help="Send a volatile live frame (reverts after ~2 s) instead of writing flash.",
+)
+def cmd_color(name: str, volatile: bool) -> None:
+    """Set the dial ring to a static color (preset, #RRGGBB, or R,G,B).
+
+    By default, stores the 21-LED frame in flash (0x17C00) and switches the puck's
+    idle effect to stored mode (M=6) so the color persists across timeouts,
+    reboots, and unplugging. Use `hyperx-alpha2 rainbow` to restore the factory
+    rainbow wave.
+    """
+    rgb = parse_color(name)
+    if volatile:
+        control.set_ring_color_volatile(rgb)
+        click.echo(f"sent volatile color {name} = RGB{rgb}")
+        return
+
+    control.set_ring_color(rgb)
+    click.echo(f"stored permanent color {name} = RGB{rgb}")
+
+
+@main.command("rainbow")
+@click.option(
+    "--period",
+    default=0,
+    show_default=True,
+    type=click.IntRange(0, 65535),
+    help="Effect step period (0 keeps current; factory default is 50, lower is faster).",
+)
+def cmd_rainbow(period: int) -> None:
+    """Restore the factory rainbow wave ring mode (M=3). Writes flash."""
+    control.set_ring_rainbow(period=period)
+    if period:
+        click.echo(f"restored rainbow wave (period={period})")
+    else:
+        click.echo("restored rainbow wave")
 
 
 @main.command("raw")

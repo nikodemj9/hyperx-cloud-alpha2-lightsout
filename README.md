@@ -70,7 +70,8 @@ swatches — click a swatch to pick that button's color. Changes apply live and 
 ```bash
 python -m hyperx_alpha2.cli off            # dial ring off (persistent)
 python -m hyperx_alpha2.cli bright 50      # ring brightness 0..255
-python -m hyperx_alpha2.cli color red      # static ring color
+python -m hyperx_alpha2.cli color blue     # permanent static ring color (flash)
+python -m hyperx_alpha2.cli rainbow        # restore factory rainbow wave
 python -m hyperx_alpha2.cli dump           # list the puck's HID interfaces
 ```
 

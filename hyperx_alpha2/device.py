@@ -11,7 +11,7 @@ import select
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import hid
 
@@ -180,6 +180,51 @@ def read_report(h, size: int = 64, timeout_ms: int = 1000) -> bytes:
     if not report:
         return b""
     return bytes(report)
+
+
+def request(
+    h,
+    report: bytes,
+    *,
+    expect_reply: bool = False,
+    reply_matches: Callable[[bytes], bool] | None = None,
+    timeout_ms: int = 500,
+) -> bytes | None:
+    """Send a 64-byte report and wait for its `FF 01` ack (and optional reply).
+
+    Unrelated input reports (such as async headset events) are skipped while
+    waiting, as are replies that `reply_matches` (if given) rejects. Raises RuntimeError on a non-0x01 ack and TimeoutError on timeout.
+    """
+    send_report(h, report, sleep_after_ms=0)
+    cmd, sub = report[0], report[1]
+    reply_cmd = (cmd + 1) & 0xFF
+    deadline = time.monotonic() + timeout_ms / 1000.0
+    acked = False
+    answer: bytes | None = None
+
+    while not (acked and (answer is not None or not expect_reply)):
+        remaining_ms = int((deadline - time.monotonic()) * 1000)
+        if remaining_ms <= 0:
+            raise TimeoutError(f"no reply to command {cmd:02x} {sub:02x}")
+        resp = read_report(h, 64, timeout_ms=remaining_ms)
+        if not resp:
+            raise TimeoutError(f"no reply to command {cmd:02x} {sub:02x}")
+        if len(resp) >= 16 and resp[0] == 0xFF and resp[0x0E] == cmd and resp[0x0F] == sub:
+            if resp[1] != 0x01:
+                raise RuntimeError(
+                    f"command {cmd:02x} {sub:02x} rejected by the device (status={resp[1]:#04x})"
+                )
+            acked = True
+        elif (
+            expect_reply
+            and len(resp) >= 2
+            and resp[0] == reply_cmd
+            and resp[1] == sub
+            and (reply_matches is None or reply_matches(resp))
+        ):
+            answer = resp
+
+    return answer
 
 
 def send_sequence(reports: Iterable[bytes]) -> None:
