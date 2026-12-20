@@ -7,6 +7,12 @@
 # path to `binaries` below. The original-colors backup is bundled so "Restore" works
 # from the packaged app.
 
+# NiceGUI serves its own static files (Vue/Quasar bundles) at runtime, so the
+# whole package directory is shipped as data (what `nicegui-pack` does too).
+import os
+import nicegui
+from PyInstaller.utils.hooks import collect_submodules
+
 block_cipher = None
 
 a = Analysis(
@@ -16,8 +22,9 @@ a = Analysis(
     datas=[
         ('assets/button_colors_default.bin', 'assets'),
         ('assets/icon_256.png', 'assets'),
+        (os.path.dirname(nicegui.__file__), 'nicegui'),
     ],
-    hiddenimports=['hid'],
+    hiddenimports=['hid'] + collect_submodules('webview'),
     hookspath=[],
     runtime_hooks=[],
     excludes=[],

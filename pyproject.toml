@@ -13,6 +13,13 @@ authors = [{ name = "peroxy" }]
 keywords = ["hyperx", "cloud-alpha-2", "led", "hid", "linux", "windows"]
 dependencies = ["hidapi>=0.14.0", "click>=8.1"]
 
+[project.optional-dependencies]
+# The GUI needs Python 3.11+ (NiceGUI 4).
+gui = [
+    "nicegui[native]>=4.0",
+    "pywebview[qt]>=5.0; sys_platform == 'linux'",
+]
+
 [project.urls]
 Homepage = "https://github.com/peroxy/hyperx-alpha2-lightsout"
 

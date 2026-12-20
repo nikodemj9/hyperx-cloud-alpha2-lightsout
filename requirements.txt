@@ -1,6 +1,10 @@
 # Runtime dependencies for the CLI and GUI.
 hidapi>=0.14.0
 click>=8.1
+# GUI (Python 3.11+): NiceGUI in a native pywebview window. On Linux pywebview
+# uses Qt from pip (PyQt6 + WebEngine), so no system GTK packages are needed.
+nicegui[native]>=4.0; python_version >= "3.11"
+pywebview[qt]>=5.0; python_version >= "3.11" and sys_platform == "linux"
 # Build-only (not needed to run from source):
 #   pyinstaller   - package the standalone GUI binary
 #   pillow        - regenerate the app icon (tools/make_icon.py)

@@ -68,6 +68,17 @@ def staging_bytes_set_all(rgb: RGB) -> bytes:
     return bytes(_validated(rgb)) * BUTTON_COUNT
 
 
+def staging_bytes_for(colors: list[RGB]) -> bytes:
+    """Stage all six buttons at once. Pure black becomes OFF_TRIPLET (gate)."""
+    if len(colors) != BUTTON_COUNT:
+        raise ValueError(f"expected {BUTTON_COUNT} colors, got {len(colors)}")
+    out = bytearray()
+    for rgb in colors:
+        rgb = tuple(_validated(rgb))
+        out += bytes(OFF_TRIPLET if rgb == (0, 0, 0) else rgb)
+    return bytes(out)
+
+
 def _validated(rgb: RGB) -> RGB:
     if len(rgb) != 3 or not all(0 <= c <= 255 for c in rgb):
         raise ValueError(f"RGB must be three values 0..255, got {rgb!r}")

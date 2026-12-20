@@ -82,6 +82,12 @@ def set_button_color(index: int, rgb: RGB) -> None:
     _commit(seq)
 
 
+def set_button_colors(colors: Sequence[RGB]) -> None:
+    """Set all six buttons in one flash write (index order 0..5)."""
+    seq = buttons.build_sequence(buttons.staging_bytes_for(list(colors)))
+    _commit(seq)
+
+
 def set_all_buttons(rgb: RGB) -> None:
     """Set every button to one color. Writes flash."""
     seq = buttons.build_sequence(buttons.staging_bytes_set_all(rgb))

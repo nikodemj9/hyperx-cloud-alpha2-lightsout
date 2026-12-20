@@ -45,7 +45,7 @@ Download `hyperx-alpha2-lightsout.exe` from the release and run it. It's unsigne
 SmartScreen shows "Windows protected your PC" → click **More info → Run anyway**.
 
 ### Run from source (CLI or GUI)
-Works anywhere Python 3.9+ runs:
+The CLI works anywhere Python 3.9+ runs; the GUI needs Python 3.11+:
 
 ```bash
 git clone https://github.com/peroxy/hyperx-alpha2-lightsout.git
@@ -54,7 +54,9 @@ python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\Activat
 pip install -r requirements.txt
 
 python -m hyperx_alpha2.cli off                 # CLI: ring off
-python gui/app.py                               # GUI
+python gui/app.py                               # GUI (native window)
+python gui/app.py --browser                     # GUI in your web browser
+python gui/app.py --demo                        # try the GUI without a puck
 ```
 
 On Linux, install the udev rule (see "other distros" above) and be in `plugdev`.
@@ -62,8 +64,25 @@ On Linux, install the udev rule (see "other distros" above) and be in `plugdev`.
 ## Usage
 
 ### GUI
-A small window with a ring-brightness slider + on/off, and a 2×3 grid of button
-swatches — click a swatch to pick that button's color. Changes apply live and persist.
+Built with [NiceGUI](https://nicegui.io), shown in a native window.
+
+- **Buttons:** a 2×3 grid that matches the puck. Each tile has an on/off switch and
+  its own brightness slider. The brightness scales the button's color without
+  changing its hue, so you don't have to pick darker shades of black to dim it.
+- **Color editor:** a spectrum picker, hex input and palette. They edit the selected
+  button; Shift/Ctrl-click tiles to edit several at once.
+- **Copy/paste:** copy a button's color and brightness, then paste it onto other
+  buttons (or "Paste to selected").
+- **Apply:** edits are staged, marked "unsaved", and written to the puck in one
+  flash write when you press **Apply to puck**. **Revert** discards them, and
+  **Factory colors** stages the original colors.
+- **Dial ring:** global brightness (applied when you release the slider), a static
+  color with live preview and **Save color to puck**, or the factory rainbow wave
+  with an adjustable speed.
+
+The hue and brightness of buttons you switch off are remembered in
+`~/.config/hyperx-alpha2-lightsout/settings.json` (`%APPDATA%` on Windows), because
+the puck only stores near-black for them.
 
 ### CLI
 
@@ -93,7 +112,7 @@ packaging steps in [`packaging/`](packaging/build-deb.sh).
 - Button LEDs can't be set to pure black `(0,0,0)` (a firmware quirk skips it); the
   app uses near-black `(1,1,1)` for "off", which is visually dark.
 - Button color changes write to flash. They're reversible — the bundled default-color
-  backup restores the factory colors ("Restore" in the GUI).
+  backup restores the factory colors ("Factory colors" in the GUI).
 
 ## License
 
