@@ -3,6 +3,7 @@ name: Release .deb
 on:
   push:
     tags: ["v*"]
+    branches: ["claude/deb-release"]
   workflow_dispatch:
 
 permissions:
