@@ -70,14 +70,31 @@ def save_prefs(prefs: dict[str, bool], path: Path | None = None) -> None:
 
 def gui_command() -> list[str] | None:
     """Command that opens the colour-settings window, or None if it can't be found."""
+    if getattr(sys, "frozen", False):  # packaged app: the same binary, window mode
+        return [sys.executable, "--window"]
     script = Path(__file__).resolve().parents[1] / "gui" / "app.py"
-    if getattr(sys, "frozen", False) or not script.exists():
+    if not script.exists():
         return None
     return [sys.executable, str(script), "--window"]
 
 
 POLL_S = 30  # how often to ask the headset for its battery and mute state
 LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
+
+
+def acquire_single_instance():
+    """Lock so only one tray runs per login. Returns the lock file (keep it open), or
+    None if another tray already holds it."""
+    import fcntl
+
+    base = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
+    f = open(base / "hyperx-alpha2-tray.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
 
 
 def run(

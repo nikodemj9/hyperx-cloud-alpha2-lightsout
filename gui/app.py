@@ -628,7 +628,10 @@ def main(argv: list[str] | None = None) -> None:
     if sys.platform.startswith("linux") and not (args.window or args.browser or args.demo):
         from hyperx_alpha2 import tray
 
-        raise SystemExit(tray.run())
+        lock = tray.acquire_single_instance()
+        if lock is not None:
+            raise SystemExit(tray.run())
+        print("The tray is already running; opening the settings window.", file=sys.stderr)
 
     native = not args.browser
     if native:

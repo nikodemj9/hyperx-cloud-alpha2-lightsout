@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the Linux .deb: PyInstaller binary + udev rule + menu icon + launcher.
+# Build the Linux .deb: PyInstaller binary (tray app) + udev rule + icon + launcher + login autostart.
 # Run from the repo root:  sh packaging/build-deb.sh [version]
 # Requires: pip install pyinstaller ; dpkg-deb (dpkg).
 set -e
@@ -12,7 +12,7 @@ pyinstaller hyperx-alpha2-gui.spec
 
 # 2. Lay out the package tree.
 rm -rf "$PKG" "$PKG.deb"
-mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/applications" \
+mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/etc/xdg/autostart" \
          "$PKG/lib/udev/rules.d" \
          "$PKG/usr/share/icons/hicolor/scalable/apps" \
          "$PKG/usr/share/icons/hicolor/256x256/apps"
@@ -26,10 +26,15 @@ cat > "$PKG/DEBIAN/control" <<EOF
 Package: hyperx-alpha2-lightsout
 Version: $VER
 Architecture: amd64
-Maintainer: peroxy <nejc@axdevlabs.com>
-Depends: libusb-1.0-0
-Description: Control HyperX Cloud Alpha 2 Wireless puck LEDs
- Ring on/off, brightness, and per-button colors. No NGenuity required.
+Maintainer: nikodemj9 <54469384+nikodemj9@users.noreply.github.com>
+Homepage: https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout
+Depends: libusb-1.0-0, libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libnss3, libxcomposite1, libxdamage1, libxrandr2, libxtst6, libasound2 | libasound2t64
+Recommends: dbus-bin | dbus, gnome-shell-extension-appindicator
+Description: HyperX Cloud Alpha 2 Wireless puck: tray status and LED control
+ System tray icon with headset mic mute (and mute from the PC), battery, charging
+ and notification ring effects, plus ring and button colors. No NGenuity required.
+ Starts in the tray at login; use "Color settings" in the tray menu for the colors.
+ On GNOME the tray needs the AppIndicator extension.
 EOF
 
 cat > "$PKG/usr/share/applications/hyperx-alpha2-lightsout.desktop" <<EOF
@@ -41,6 +46,22 @@ Icon=hyperx-alpha2-lightsout
 StartupWMClass=hyperx-alpha2-lightsout
 Categories=Utility;
 Terminal=false
+Actions=settings;
+
+[Desktop Action settings]
+Name=Color settings
+Exec=/usr/bin/hyperx-alpha2-lightsout --window
+EOF
+
+# Start the tray at login (a second launch just opens the settings window).
+cat > "$PKG/etc/xdg/autostart/hyperx-alpha2-lightsout.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=HyperX Alpha 2 tray
+Exec=/usr/bin/hyperx-alpha2-lightsout
+Icon=hyperx-alpha2-lightsout
+Terminal=false
+X-GNOME-Autostart-enabled=true
 EOF
 
 cat > "$PKG/DEBIAN/postinst" <<'EOF'

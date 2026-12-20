@@ -276,6 +276,9 @@ def cmd_tray(notify: bool, charge_ring: bool | None, dark_when_off: bool | None)
     """
     from . import tray
 
+    lock = tray.acquire_single_instance()  # noqa: F841  (held until the process exits)
+    if lock is None:
+        raise click.ClickException("the tray is already running")
     raise SystemExit(tray.run(notify=notify, charge_ring=charge_ring, dark_when_off=dark_when_off))
 
 
