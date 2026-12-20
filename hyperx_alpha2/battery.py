@@ -20,6 +20,7 @@ TIMEOUT_MS = 1000
 class Battery:
     percent: int
     charging: bool
+    raw: bytes = b""
 
 
 def build_query() -> bytes:
@@ -31,7 +32,7 @@ def parse_reply(reply: bytes) -> Battery:
         raise ValueError(f"not a battery reply: {reply[:8].hex(' ')}")
     if reply[2] > 100:
         raise ValueError(f"battery percent out of range: {reply[2]}")
-    return Battery(percent=reply[2], charging=bool(reply[6] & 0x80))
+    return Battery(percent=reply[2], charging=bool(reply[6] & 0x80), raw=bytes(reply))
 
 
 def read(h) -> Battery:

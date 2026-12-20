@@ -246,7 +246,11 @@ def run(*, notify: bool = False, charge_ring: bool = False) -> int:
                 pass
             else:
                 bridge.event.emit(events.Event(events.CODE_BATTERY, 0, b.percent))
-                bridge.event.emit(events.Event(events.CODE_CHARGING, int(b.charging)))
+                # Charging comes from the pushed FB 09 events (checked on a real
+                # headset). The reply's charging bit has never been seen set, so it
+                # may only turn charging on here, never off.
+                if b.charging:
+                    bridge.event.emit(events.Event(events.CODE_CHARGING, 1))
             try:
                 muted = control.read_mic_muted()
             except (TimeoutError, OSError, RuntimeError, SystemExit, ValueError):

@@ -215,13 +215,16 @@ def cmd_listen(show_all: bool) -> None:
 
 
 @main.command("battery")
-def cmd_battery() -> None:
+@click.option("--raw", is_flag=True, help="Also print the raw 64-byte reply (to check the charging bit).")
+def cmd_battery(raw: bool) -> None:
     """Print the headset battery percent (read-only query; headset must be on)."""
     try:
         b = control.read_battery()
     except TimeoutError:
         raise click.ClickException("no reply: is the headset on and connected?")
     click.echo(f"{b.percent}%" + (" (charging)" if b.charging else ""))
+    if raw:
+        click.echo(b.raw[:16].hex(" "))
 
 
 @main.command("mic")
