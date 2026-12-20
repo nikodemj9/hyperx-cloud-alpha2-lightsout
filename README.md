@@ -112,7 +112,8 @@ use the same HID access as the rest of the CLI, but haven't been tried on Window
 python -m hyperx_alpha2.cli tray           # add --notify for desktop notifications
 ```
 
-Shows a mic icon (white = live, red with a slash = muted, grey = unknown), with the
+Shows a headset icon with a boom mic (white = live, red with a slash = muted, grey =
+not read yet, dim with a "−" badge = headset off or disconnected), with the
 mic state and battery percent in the tooltip and menu, and a **Mute mic / Unmute mic**
 menu item. Mute and battery are read at startup, after the headset reconnects and
 every 30 seconds; pressing the headset's mute button updates the icon immediately.
