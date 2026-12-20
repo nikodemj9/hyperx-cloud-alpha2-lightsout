@@ -254,7 +254,12 @@ def cmd_mic(action: str) -> None:
 
 @main.command("tray")
 @click.option("--notify", is_flag=True, help="Show desktop notifications for mute changes and low battery.")
-def cmd_tray(notify: bool) -> None:
+@click.option(
+    "--charge-ring",
+    is_flag=True,
+    help="While charging, breathe the ring red (<20%), yellow (<=50%) or green; solid green at 100%.",
+)
+def cmd_tray(notify: bool, charge_ring: bool) -> None:
     """Show headset mic mute state and battery in the system tray (Linux, needs PyQt6).
 
     Mute and battery are queried at startup and every 30 s, and mute button
@@ -262,7 +267,7 @@ def cmd_tray(notify: bool) -> None:
     """
     from . import tray
 
-    raise SystemExit(tray.run(notify=notify))
+    raise SystemExit(tray.run(notify=notify, charge_ring=charge_ring))
 
 
 @main.command("info")
@@ -284,16 +289,36 @@ def cmd_info() -> None:
 @main.command("autostart")
 @click.argument("action", type=click.Choice(["enable", "disable", "status"]), default="status", required=False)
 @click.option("--notify", is_flag=True, help="Start the tray with desktop notifications.")
-def cmd_autostart(action: str, notify: bool) -> None:
+@click.option("--charge-ring", is_flag=True, help="Start the tray with the charging ring effect.")
+def cmd_autostart(action: str, notify: bool, charge_ring: bool) -> None:
     """Start the tray icon at login (writes ~/.config/autostart/, Linux)."""
     from . import autostart
 
     if action == "enable":
-        click.echo(f"autostart enabled: {autostart.enable(notify)}")
+        click.echo(f"autostart enabled: {autostart.enable(notify, charge_ring=charge_ring)}")
     elif action == "disable":
         click.echo("autostart disabled" if autostart.disable() else "autostart was not enabled")
     else:
         click.echo("enabled" if autostart.is_enabled() else "disabled")
+
+
+@main.command("ringfx")
+@click.argument("percent", type=click.IntRange(0, 100))
+@click.option("--seconds", default=10.0, show_default=True, type=float, help="How long to show it.")
+def cmd_ringfx(percent: int, seconds: float) -> None:
+    """Preview the charging ring effect for a battery PERCENT (volatile, writes no flash)."""
+    from . import ringfx
+
+    effect = ringfx.choose(percent, True)
+    fx = ringfx.RingFx()
+    fx.set(effect)
+    click.echo(f"{percent}% charging: {'breathing' if effect.breathing else 'solid'} RGB{effect.color}")
+    try:
+        time.sleep(seconds)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        fx.stop()
 
 
 @main.command("raw")

@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import control, events
+from . import control, events, ringfx
 
 APP_ID = "hyperx-alpha2-lightsout"
 
@@ -39,7 +39,7 @@ POLL_S = 30  # how often to ask the headset for its battery and mute state
 LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
 
 
-def run(*, notify: bool = False) -> int:
+def run(*, notify: bool = False, charge_ring: bool = False) -> int:
     try:
         from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, pyqtSignal
         from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
@@ -136,9 +136,20 @@ def run(*, notify: bool = False) -> int:
         toggle_action.setEnabled(state["connected"] is not False)
         battery_action.setText(bat)
         tray.setToolTip(f"HyperX Alpha 2\n{mic}\n{bat}")
+        update_ring()
         if state["serial"]:
             device_action.setText(f"Device: {state['serial']}")
             device_action.setVisible(True)
+
+    fx = ringfx.RingFx() if charge_ring else None
+
+    def update_ring() -> None:
+        if fx is None:
+            return
+        effect = None
+        if state["connected"] is not False and state["battery_live"] and state["charging"]:
+            effect = ringfx.choose(int(state["battery"]), True)
+        fx.set(effect)
 
     def toast(text: str) -> None:
         if notify:
@@ -252,4 +263,6 @@ def run(*, notify: bool = False) -> int:
     finally:
         stop_poll.set()
         poke.set()
+        if fx is not None:
+            fx.stop()
         watcher.stop()

@@ -96,6 +96,7 @@ python -m hyperx_alpha2.cli mic mute       # also: unmute, toggle (prints the st
 python -m hyperx_alpha2.cli info           # device id and whether the headset is connected
 python -m hyperx_alpha2.cli tray           # system tray icon (Linux), see below
 python -m hyperx_alpha2.cli autostart enable   # start the tray at login (Linux); also: disable, status
+python -m hyperx_alpha2.cli ringfx 35      # preview the charging ring effect for 35% (10 s)
 python -m hyperx_alpha2.cli listen         # print raw puck reports (Linux), for debugging
 ```
 
@@ -119,6 +120,13 @@ The last battery value is cached in
 `~/.config/hyperx-alpha2-lightsout/tray-state.json` and shown as "last seen" until the
 headset reports it. `--notify` adds a desktop notification when mute changes and a
 one-time "battery low" warning at 15%.
+
+`--charge-ring` also makes the dial ring show the charge while the headset is
+charging: breathing red below 20%, breathing yellow up to 50%, breathing green above
+that, and solid green at 100%. These are live frames streamed from the tray (about 25
+per second, like NGenuity); nothing is written to flash, and the ring returns to its
+stored mode a couple of seconds after charging stops or the tray quits. Try the
+colors with `ringfx PERCENT`.
 
 It needs PyQt6 (already installed with the GUI requirements on Linux) and a tray host.
 On GNOME that means the AppIndicator extension (Ubuntu:
