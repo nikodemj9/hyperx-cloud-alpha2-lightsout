@@ -1,9 +1,42 @@
-"""System tray icon showing the headset's mic mute state (Linux, needs PyQt6)."""
+"""System tray icon showing the headset's mic mute state and battery (Linux, needs PyQt6)."""
 from __future__ import annotations
 
+import json
+import os
 import sys
+import threading
+from pathlib import Path
 
-from . import events
+from . import control, events
+
+APP_ID = "hyperx-alpha2-lightsout"
+
+
+def _cache_path() -> Path:
+    base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return base / "hyperx-alpha2-lightsout" / "tray-state.json"
+
+
+def load_cached_battery(path: Path | None = None) -> int | None:
+    """Last battery percent seen, or None. The puck only pushes it when it changes."""
+    try:
+        value = json.loads((path or _cache_path()).read_text())["battery"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return value if isinstance(value, int) and 0 <= value <= 100 else None
+
+
+def save_cached_battery(percent: int, path: Path | None = None) -> None:
+    path = path or _cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"battery": percent}))
+    except OSError:
+        pass  # a cache; never fail the tray over it
+
+
+POLL_S = 30  # how often to ask the headset for its battery and mute state
+LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
 
 
 def run(*, notify: bool = False) -> int:
@@ -37,7 +70,7 @@ def run(*, notify: bool = False) -> int:
         return QIcon(pm)
 
     class Bridge(QObject):
-        mute_changed = pyqtSignal(bool)
+        event = pyqtSignal(object)
 
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
@@ -50,40 +83,141 @@ def run(*, notify: bool = False) -> int:
     icons = {None: make_icon(None), True: make_icon(True), False: make_icon(False)}
     tray = QSystemTrayIcon(icons[None])
     menu = QMenu()
-    status_action = QAction("Mic: unknown (press mute once)")
-    status_action.setEnabled(False)
+    mic_action = QAction("")
+    battery_action = QAction("")
+    for a in (mic_action, battery_action):
+        a.setEnabled(False)
+    toggle_action = QAction("Mute mic")
     quit_action = QAction("Quit")
     quit_action.triggered.connect(app.quit)
-    menu.addAction(status_action)
+    menu.addAction(mic_action)
+    menu.addAction(battery_action)
+    menu.addSeparator()
+    menu.addAction(toggle_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
-    tray.setToolTip("HyperX Alpha 2: mic state unknown")
-    tray.show()
 
-    last: dict[str, bool | None] = {"muted": None}
+    state: dict[str, object] = {
+        "muted": None,      # bool | None  (unknown until the first mute press)
+        "battery": load_cached_battery(),  # int | None (cached until a live report arrives)
+        "battery_live": False,  # True once the puck has reported it this session
+        "charging": False,
+        "connected": None,  # bool | None
+        "low_notified": False,
+    }
 
-    def on_mute(muted: bool) -> None:
-        changed = last["muted"] is not muted
-        last["muted"] = muted
-        text = "Mic: MUTED" if muted else "Mic: live"
+    poke = threading.Event()  # set to poll right away (e.g. the headset just connected)
+
+    def render() -> None:
+        muted = state["muted"]
+        battery = state["battery"]
+        if state["connected"] is False:
+            mic = "Headset off"
+            muted = None
+        elif muted is None:
+            mic = "Mic: unknown"
+        else:
+            mic = "Mic: MUTED" if muted else "Mic: live"
+        if battery is None:
+            bat = "Battery: unknown"
+        else:
+            bat = f"Battery: {battery}%" + (" (charging)" if state["charging"] else "")
+            if not state["battery_live"] or state["connected"] is False:
+                bat += " (last seen)"
         tray.setIcon(icons[muted])
-        tray.setToolTip(f"HyperX Alpha 2: {'muted' if muted else 'live'}")
-        status_action.setText(text)
-        if notify and changed:
-            tray.showMessage("HyperX Alpha 2", text, QSystemTrayIcon.MessageIcon.NoIcon, 1500)
+        mic_action.setText(mic)
+        toggle_action.setText("Unmute mic" if muted else "Mute mic")
+        toggle_action.setEnabled(state["connected"] is not False)
+        battery_action.setText(bat)
+        tray.setToolTip(f"HyperX Alpha 2\n{mic}\n{bat}")
 
-    bridge = Bridge()
-    bridge.mute_changed.connect(on_mute)  # queued: emitted from the watcher thread
+    def toast(text: str) -> None:
+        if notify:
+            tray.showMessage("HyperX Alpha 2", text, QSystemTrayIcon.MessageIcon.NoIcon, 2000)
 
     def on_event(ev: events.Event) -> None:
-        state = events.mute_state(ev)
-        if state is not None:
-            bridge.mute_changed.emit(state)
+        muted = events.mute_state(ev)
+        connected = events.connected_state(ev)
+        charging = events.charging_state(ev)
+        percent = events.battery_percent(ev)
+        if muted is not None:
+            if state["muted"] is not None and state["muted"] is not muted:
+                toast("Mic: MUTED" if muted else "Mic: live")
+            state["muted"] = muted
+        if connected is not None:
+            state["connected"] = connected
+            state["battery_live"] = False  # re-confirmed by the next battery report
+            state["muted"] = None  # unknown until the poller re-reads it
+            if connected:
+                poke.set()  # re-read mute and battery right away
+        if charging is not None:
+            state["charging"] = charging
+            if charging:
+                state["low_notified"] = False
+        if percent is not None:
+            state["battery"] = percent
+            state["battery_live"] = True
+            save_cached_battery(percent)
+            if state["connected"] is None:
+                state["connected"] = True
+            if percent <= LOW_BATTERY and not state["charging"] and not state["low_notified"]:
+                state["low_notified"] = True
+                toast(f"Battery low: {percent}%")
+            elif percent > LOW_BATTERY:
+                state["low_notified"] = False
+        render()
 
-    watcher = events.Watcher(on_event)
+    bridge = Bridge()
+    bridge.event.connect(on_event)  # queued: emitted from the watcher thread
+    render()
+    tray.show()
+
+    def toggle_mic() -> None:
+        # Device I/O off the UI thread. The puck sends no FB 0D event for a mute set
+        # from the PC, so show the state read back from the headset.
+        def work() -> None:
+            try:
+                muted = control.toggle_mic_muted()
+            except (TimeoutError, OSError, RuntimeError, SystemExit):
+                return  # headset off or puck busy; the next poll shows the real state
+            bridge.event.emit(events.Event(events.CODE_MUTE, int(muted)))
+
+        threading.Thread(target=work, name="hyperx-toggle", daemon=True).start()
+
+    toggle_action.triggered.connect(toggle_mic)
+
+    watcher = events.Watcher(bridge.event.emit)
     watcher.start()
+
+    stop_poll = threading.Event()
+
+    def poll_headset() -> None:
+        # The puck pushes mute on button presses and battery on changes, but never
+        # on request, so ask for both at startup, after a connect, and every POLL_S s.
+        # Failures (headset off, puck unplugged) are skipped.
+        while not stop_poll.is_set():
+            try:
+                b = control.read_battery()
+            except (TimeoutError, OSError, RuntimeError, SystemExit):
+                pass
+            else:
+                bridge.event.emit(events.Event(events.CODE_BATTERY, 0, b.percent))
+                bridge.event.emit(events.Event(events.CODE_CHARGING, int(b.charging)))
+            try:
+                muted = control.read_mic_muted()
+            except (TimeoutError, OSError, RuntimeError, SystemExit, ValueError):
+                pass
+            else:
+                bridge.event.emit(events.Event(events.CODE_MUTE, int(muted)))
+            poke.wait(POLL_S)
+            poke.clear()
+
+    poller = threading.Thread(target=poll_headset, name="hyperx-poll", daemon=True)
+    poller.start()
     try:
         return app.exec()
     finally:
+        stop_poll.set()
+        poke.set()
         watcher.stop()

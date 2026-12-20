@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
-from . import buttons, device, protocol, ring
+from . import battery, buttons, device, mic, protocol, ring
 
 RGB = tuple[int, int, int]
 
@@ -63,6 +63,44 @@ def read_stored_ring_color() -> list[RGB] | None:
     h = device.open_vendor()
     try:
         return ring.read_stored_frame(h)
+    finally:
+        h.close()
+
+
+def read_battery() -> battery.Battery:
+    """Headset battery percent and charging flag. TimeoutError if the headset is off."""
+    h = device.open_vendor()
+    try:
+        return battery.read(h)
+    finally:
+        h.close()
+
+
+def read_mic_muted() -> bool:
+    """True if the headset mic is muted. TimeoutError if the headset is off."""
+    h = device.open_vendor()
+    try:
+        return mic.read(h)
+    finally:
+        h.close()
+
+
+def set_mic_muted(muted: bool) -> bool:
+    """Mute/unmute the headset mic and return the state read back from the headset."""
+    h = device.open_vendor()
+    try:
+        mic.set_muted(h, muted)
+        return mic.read(h)
+    finally:
+        h.close()
+
+
+def toggle_mic_muted() -> bool:
+    """Flip the mic mute state; returns the new state as read back from the headset."""
+    h = device.open_vendor()
+    try:
+        mic.set_muted(h, not mic.read(h))
+        return mic.read(h)
     finally:
         h.close()
 

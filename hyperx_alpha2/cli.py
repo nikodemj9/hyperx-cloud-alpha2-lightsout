@@ -214,13 +214,51 @@ def cmd_listen(show_all: bool) -> None:
         pass
 
 
-@main.command("tray")
-@click.option("--notify", is_flag=True, help="Show a desktop notification when mute changes.")
-def cmd_tray(notify: bool) -> None:
-    """Show the headset mic mute state as a system tray icon (Linux, needs PyQt6).
+@main.command("battery")
+def cmd_battery() -> None:
+    """Print the headset battery percent (read-only query; headset must be on)."""
+    try:
+        b = control.read_battery()
+    except TimeoutError:
+        raise click.ClickException("no reply: is the headset on and connected?")
+    click.echo(f"{b.percent}%" + (" (charging)" if b.charging else ""))
 
-    The puck only reports mute when it changes, so the icon starts grey and
-    becomes accurate after the first mute press.
+
+@main.command("mic")
+@click.argument(
+    "action",
+    type=click.Choice(["status", "mute", "unmute", "toggle"]),
+    default="status",
+    required=False,
+)
+def cmd_mic(action: str) -> None:
+    """Show or change the headset mic mute (headset must be on).
+
+    Examples:
+
+        hyperx-alpha2 mic            # print muted / live
+        hyperx-alpha2 mic mute
+        hyperx-alpha2 mic toggle
+    """
+    try:
+        if action == "status":
+            muted = control.read_mic_muted()
+        elif action == "toggle":
+            muted = control.toggle_mic_muted()
+        else:
+            muted = control.set_mic_muted(action == "mute")
+    except (TimeoutError, RuntimeError) as e:
+        raise click.ClickException(f"{e} (is the headset on and connected?)")
+    click.echo("muted" if muted else "live")
+
+
+@main.command("tray")
+@click.option("--notify", is_flag=True, help="Show desktop notifications for mute changes and low battery.")
+def cmd_tray(notify: bool) -> None:
+    """Show headset mic mute state and battery in the system tray (Linux, needs PyQt6).
+
+    Mute and battery are queried at startup and every 30 s, and mute button
+    presses update the icon immediately.
     """
     from . import tray
 

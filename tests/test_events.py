@@ -24,6 +24,24 @@ class ParseEventTests(unittest.TestCase):
         self.assertIsNone(events.mute_state(events.Event(0x0D, 7)))
 
 
+class BatteryTests(unittest.TestCase):
+    def test_battery_percent(self):
+        ev = events.parse_event(bytes([0xFB, 0x13, 0x00, 0x34]) + bytes(60))
+        self.assertEqual(events.battery_percent(ev), 52)
+        self.assertIsNone(events.mute_state(ev))
+
+    def test_battery_out_of_range_ignored(self):
+        ev = events.parse_event(bytes([0xFB, 0x13, 0x00, 0xFF]) + bytes(60))
+        self.assertIsNone(events.battery_percent(ev))
+
+    def test_charging_and_connected(self):
+        self.assertIs(events.charging_state(events.parse_event(_report(0x09, 1))), True)
+        self.assertIs(events.charging_state(events.parse_event(_report(0x09, 0))), False)
+        self.assertIs(events.connected_state(events.parse_event(_report(0x0A, 1))), True)
+        self.assertIs(events.connected_state(events.parse_event(_report(0x0A, 0))), False)
+        self.assertIsNone(events.charging_state(events.parse_event(_report(0x0D, 1))))
+
+
 class WatcherTests(unittest.TestCase):
     def test_dispatches_events_and_retries_after_unplug(self):
         got: list[events.Event] = []
