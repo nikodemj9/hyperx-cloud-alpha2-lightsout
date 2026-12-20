@@ -14,8 +14,8 @@ def desktop_path() -> Path:
     return base / "autostart" / NAME
 
 
-def entry(notify: bool = False, charge_ring: bool = False) -> str:
-    cmd = [sys.executable, "-m", "hyperx_alpha2.cli", "tray"] + (["--notify"] if notify else []) + (["--charge-ring"] if charge_ring else [])
+def entry(notify: bool = False, charge_ring: bool = False, dark_when_off: bool = False) -> str:
+    cmd = [sys.executable, "-m", "hyperx_alpha2.cli", "tray"] + (["--notify"] if notify else []) + (["--charge-ring"] if charge_ring else []) + (["--dark-when-off"] if dark_when_off else [])
     return (
         "[Desktop Entry]\n"
         "Type=Application\n"
@@ -27,10 +27,10 @@ def entry(notify: bool = False, charge_ring: bool = False) -> str:
     )
 
 
-def enable(notify: bool = False, path: Path | None = None, charge_ring: bool = False) -> Path:
+def enable(notify: bool = False, path: Path | None = None, charge_ring: bool = False, dark_when_off: bool = False) -> Path:
     path = path or desktop_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(entry(notify, charge_ring))
+    path.write_text(entry(notify, charge_ring, dark_when_off))
     return path
 
 

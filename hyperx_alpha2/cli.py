@@ -262,7 +262,8 @@ def cmd_mic(action: str) -> None:
     is_flag=True,
     help="While charging, breathe the ring red (<20%), yellow (<=50%) or green; solid green at 100%.",
 )
-def cmd_tray(notify: bool, charge_ring: bool) -> None:
+@click.option("--dark-when-off", is_flag=True, help="Keep the dial ring dark while the headset is off or disconnected.")
+def cmd_tray(notify: bool, charge_ring: bool, dark_when_off: bool) -> None:
     """Show headset mic mute state and battery in the system tray (Linux, needs PyQt6).
 
     Mute and battery are queried at startup and every 30 s, and mute button
@@ -270,7 +271,7 @@ def cmd_tray(notify: bool, charge_ring: bool) -> None:
     """
     from . import tray
 
-    raise SystemExit(tray.run(notify=notify, charge_ring=charge_ring))
+    raise SystemExit(tray.run(notify=notify, charge_ring=charge_ring, dark_when_off=dark_when_off))
 
 
 @main.command("info")
@@ -293,12 +294,13 @@ def cmd_info() -> None:
 @click.argument("action", type=click.Choice(["enable", "disable", "status"]), default="status", required=False)
 @click.option("--notify", is_flag=True, help="Start the tray with desktop notifications.")
 @click.option("--charge-ring", is_flag=True, help="Start the tray with the charging ring effect.")
-def cmd_autostart(action: str, notify: bool, charge_ring: bool) -> None:
+@click.option("--dark-when-off", is_flag=True, help="Start the tray with the ring dark while the headset is off.")
+def cmd_autostart(action: str, notify: bool, charge_ring: bool, dark_when_off: bool) -> None:
     """Start the tray icon at login (writes ~/.config/autostart/, Linux)."""
     from . import autostart
 
     if action == "enable":
-        click.echo(f"autostart enabled: {autostart.enable(notify, charge_ring=charge_ring)}")
+        click.echo(f"autostart enabled: {autostart.enable(notify, charge_ring=charge_ring, dark_when_off=dark_when_off)}")
     elif action == "disable":
         click.echo("autostart disabled" if autostart.disable() else "autostart was not enabled")
     else:

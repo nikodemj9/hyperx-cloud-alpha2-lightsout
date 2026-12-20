@@ -35,6 +35,9 @@ class Effect:
     breathing: bool
 
 
+DARK = Effect((0, 0, 0), breathing=False)  # ring off while the headset is away
+
+
 def choose(percent: int, charging: bool) -> Effect | None:
     """Ring effect for a charge state, or None when the ring should be left alone.
 

@@ -128,6 +128,10 @@ per second, like NGenuity); nothing is written to flash, and the ring returns to
 stored mode a couple of seconds after charging stops or the tray quits. Try the
 colors with `ringfx PERCENT`.
 
+`--dark-when-off` keeps the ring dark while the headset is off or disconnected, by
+streaming black live frames (one per second) from the tray. Nothing is written to
+flash, so the ring goes back to normal once the tray quits or the headset returns.
+
 It needs PyQt6 (already installed with the GUI requirements on Linux) and a tray host.
 On GNOME that means the AppIndicator extension (Ubuntu:
 `gnome-shell-extension-appindicator`). If the puck is attached to a virtual machine,

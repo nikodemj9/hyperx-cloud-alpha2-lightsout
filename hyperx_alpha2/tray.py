@@ -39,7 +39,7 @@ POLL_S = 30  # how often to ask the headset for its battery and mute state
 LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
 
 
-def run(*, notify: bool = False, charge_ring: bool = False) -> int:
+def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool = False) -> int:
     try:
         from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, pyqtSignal
         from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
@@ -141,13 +141,15 @@ def run(*, notify: bool = False, charge_ring: bool = False) -> int:
             device_action.setText(f"Device: {state['serial']}")
             device_action.setVisible(True)
 
-    fx = ringfx.RingFx() if charge_ring else None
+    fx = ringfx.RingFx() if (charge_ring or dark_when_off) else None
 
     def update_ring() -> None:
         if fx is None:
             return
         effect = None
-        if state["connected"] is not False and state["battery_live"] and state["charging"]:
+        if dark_when_off and state["connected"] is False:
+            effect = ringfx.DARK
+        elif charge_ring and state["connected"] is not False and state["battery_live"] and state["charging"]:
             effect = ringfx.choose(int(state["battery"]), True)
         fx.set(effect)
 

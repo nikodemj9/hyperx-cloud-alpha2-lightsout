@@ -79,3 +79,9 @@ class AutostartFlagTests(unittest.TestCase):
     def test_flag_in_exec(self):
         self.assertIn("tray --charge-ring", autostart.entry(charge_ring=True))
         self.assertNotIn("--charge-ring", autostart.entry())
+
+
+class DarkTests(unittest.TestCase):
+    def test_dark_effect_is_black_solid(self):
+        self.assertEqual(ringfx.frame_color(ringfx.DARK, 3.0), (0, 0, 0))
+        self.assertFalse(ringfx.DARK.breathing)
