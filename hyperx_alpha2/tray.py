@@ -6,9 +6,10 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
-from . import control, events, ringfx
+from . import control, events, notifwatch, ringfx
 
 APP_ID = "hyperx-alpha2-lightsout"
 
@@ -36,7 +37,8 @@ def save_cached_battery(percent: int, path: Path | None = None) -> None:
         pass  # a cache; never fail the tray over it
 
 
-PREF_DEFAULTS = {"charge_ring": True, "dark_when_off": True}
+PREF_DEFAULTS = {"charge_ring": True, "dark_when_off": True, "notify_blink": True}
+NOTIFY_MIN_GAP_S = 3.0  # don't re-flash for a burst of notifications
 
 
 def _prefs_path() -> Path:
@@ -129,6 +131,7 @@ def run(
         serial = pyqtSignal(str)
 
     app = QApplication(sys.argv[:1])
+    app.setApplicationName("HyperX Alpha 2")  # so our own toasts can be told apart
     app.setQuitOnLastWindowClosed(False)
     if not QSystemTrayIcon.isSystemTrayAvailable():
         raise SystemExit(
@@ -154,6 +157,12 @@ def run(
     dark_action = QAction("Dark ring when headset is off")
     dark_action.setCheckable(True)
     dark_action.setChecked(prefs["dark_when_off"])
+    blink_action = QAction("Blink ring on new notification")
+    blink_action.setCheckable(True)
+    blink_action.setChecked(prefs["notify_blink"])
+    if not notifwatch.available():
+        blink_action.setEnabled(False)
+        blink_action.setToolTip("Needs dbus-monitor (Ubuntu: sudo apt install dbus-bin)")
     quit_action = QAction("Quit")
     quit_action.triggered.connect(app.quit)
     menu.addAction(mic_action)
@@ -165,6 +174,7 @@ def run(
     menu.addAction(gui_action)
     menu.addAction(charge_action)
     menu.addAction(dark_action)
+    menu.addAction(blink_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
@@ -294,6 +304,26 @@ def run(
 
     charge_action.toggled.connect(lambda v: on_pref("charge_ring", v))
     dark_action.toggled.connect(lambda v: on_pref("dark_when_off", v))
+    blink_action.toggled.connect(lambda v: on_pref("notify_blink", v))
+
+    last_blink = [0.0]
+
+    def on_notification(n: notifwatch.Notification) -> None:
+        # Runs on the watcher thread. Skip updates to an existing notification
+        # (volume pop-ups and the like), our own toasts, and Do Not Disturb.
+        if not prefs["notify_blink"] or n.replaces_id or "hyperx" in n.app.lower():
+            return
+        if state["gui"] is not None or state["connected"] is False:
+            return
+        now = time.monotonic()
+        if now - last_blink[0] < NOTIFY_MIN_GAP_S or notifwatch.dnd_active():
+            return
+        last_blink[0] = now
+        fx.pulse()
+
+    notif_watcher = notifwatch.Watcher(on_notification)
+    if notifwatch.available():
+        notif_watcher.start()
 
     gui_timer = QTimer()
     gui_timer.setInterval(1000)
@@ -382,6 +412,7 @@ def run(
     finally:
         stop_poll.set()
         poke.set()
+        notif_watcher.stop()
         fx.stop()
         proc = state["gui"]
         if proc is not None and proc.poll() is None:

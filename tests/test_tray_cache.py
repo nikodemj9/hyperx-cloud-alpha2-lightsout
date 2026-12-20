@@ -31,8 +31,8 @@ class PrefsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "tray-prefs.json"
-            self.assertEqual(tray.load_prefs(p), {"charge_ring": True, "dark_when_off": True})
-            tray.save_prefs({"charge_ring": False, "dark_when_off": True}, p)
-            self.assertEqual(tray.load_prefs(p), {"charge_ring": False, "dark_when_off": True})
+            self.assertEqual(tray.load_prefs(p), {"charge_ring": True, "dark_when_off": True, "notify_blink": True})
+            tray.save_prefs({"charge_ring": False, "dark_when_off": True, "notify_blink": True}, p)
+            self.assertEqual(tray.load_prefs(p), {"charge_ring": False, "dark_when_off": True, "notify_blink": True})
             p.write_text("[1]")
             self.assertTrue(tray.load_prefs(p)["charge_ring"])

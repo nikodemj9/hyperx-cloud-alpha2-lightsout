@@ -35,6 +35,28 @@ class Effect:
     breathing: bool
 
 
+NOTIFY_COLOR: RGB = (0, 145, 255)
+
+
+@dataclass(frozen=True)
+class Pulse:
+    """`times` flashes of `color`, each `on_s` lit then `off_s` dark, from `start`."""
+
+    color: RGB
+    start: float
+    times: int = 3
+    on_s: float = 0.25
+    off_s: float = 0.25
+
+
+def pulse_color(pulse: Pulse, t: float) -> RGB | None:
+    """Frame colour at time t into the pulse, or None once it is over."""
+    cycle = pulse.on_s + pulse.off_s
+    if t < 0 or t >= pulse.times * cycle:
+        return None
+    return pulse.color if (t % cycle) < pulse.on_s else (0, 0, 0)
+
+
 DARK = Effect((0, 0, 0), breathing=False)  # ring off while the headset is away
 
 
@@ -80,6 +102,7 @@ class RingFx:
     ) -> None:
         self._open, self._send, self._clock = open_fn, send, clock
         self._effect: Effect | None = None
+        self._pulse: Pulse | None = None
         self._changed = threading.Event()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="hyperx-ringfx", daemon=True)
@@ -90,6 +113,11 @@ class RingFx:
         if effect != self._effect:
             self._effect = effect
             self._changed.set()
+
+    def pulse(self, color: RGB = NOTIFY_COLOR, times: int = 3) -> None:
+        """Flash the ring over whatever effect is active, then fall back to it."""
+        self._pulse = Pulse(color, self._clock(), times)
+        self._changed.set()
 
     def stop(self) -> None:
         self._stop.set()
@@ -108,6 +136,23 @@ class RingFx:
         t0 = self._clock()
         while not self._stop.is_set():
             effect = self._effect
+            pulse = self._pulse
+            if pulse is not None:
+                color = pulse_color(pulse, self._clock() - pulse.start)
+                if color is None:
+                    self._pulse = None
+                    continue
+                try:
+                    if self._handle is None:
+                        self._handle = self._open()
+                    self._send(self._handle, color)
+                except (OSError, RuntimeError, TimeoutError, SystemExit):
+                    self._close()
+                    self._pulse = None
+                    continue
+                if self._changed.wait(BREATH_FRAME_S):
+                    self._changed.clear()
+                continue
             if effect is None:
                 self._close()
                 self._changed.wait()

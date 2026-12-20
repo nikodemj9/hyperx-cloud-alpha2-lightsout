@@ -128,6 +128,12 @@ are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. Running
 `python gui/app.py` on Linux now starts in the tray; pass `--window` (or `--browser`,
 `--demo`) to open the window directly.
 
+**Blink ring on new notification** (also on by default) flashes the ring blue three
+times when a desktop notification arrives. It watches the session bus with
+`dbus-monitor` (Ubuntu: `sudo apt install dbus-bin` if missing), ignores updates to
+existing notifications and the tray's own toasts, skips GNOME Do Not Disturb, and
+waits 3 s between flashes. Only the sending app's name is read, never the text.
+
 The charging indicator makes the dial ring show the charge while the headset is
 charging: breathing red below 20%, breathing yellow up to 50%, breathing green above
 that, and solid green at 100%. These are live frames streamed from the tray (about 25
