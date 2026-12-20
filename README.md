@@ -93,7 +93,9 @@ Headset status and mic mute (the headset must be on and connected):
 python -m hyperx_alpha2.cli battery        # e.g. "53%" or "87% (charging)"
 python -m hyperx_alpha2.cli mic            # print "muted" or "live"
 python -m hyperx_alpha2.cli mic mute       # also: unmute, toggle (prints the state read back)
+python -m hyperx_alpha2.cli info           # device id and whether the headset is connected
 python -m hyperx_alpha2.cli tray           # system tray icon (Linux), see below
+python -m hyperx_alpha2.cli autostart enable   # start the tray at login (Linux); also: disable, status
 python -m hyperx_alpha2.cli listen         # print raw puck reports (Linux), for debugging
 ```
 
@@ -130,6 +132,8 @@ vendor interface (interface 2, usage page `0xFF13`, 64-byte reports):
 
 | Message | Bytes | Meaning |
 |---|---|---|
+| Device info query | `10 01` → `11 01 <ASCII id> 00 …` | identifier string; the rest of the reply is not decoded |
+| Connection query | `52 01` → `53 01 CC` | `01` = headset connected (the `00` case has not been captured) |
 | Battery query | `50 02` → `51 02 PP 00 xx 00 FF …` | `PP` = percent, bit 7 of byte 6 = charging |
 | Mic state query | `60 02` → `61 02 5A 00 MM 10 00 00 …` | `MM` = `01` muted, `00` live |
 | Mic mute set | `60 01 MM 10 00 00 00 11 00 00 80 01 10 01` | acked only, no event is sent back |

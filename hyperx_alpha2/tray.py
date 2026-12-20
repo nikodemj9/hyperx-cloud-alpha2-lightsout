@@ -71,6 +71,7 @@ def run(*, notify: bool = False) -> int:
 
     class Bridge(QObject):
         event = pyqtSignal(object)
+        serial = pyqtSignal(str)
 
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
@@ -85,13 +86,16 @@ def run(*, notify: bool = False) -> int:
     menu = QMenu()
     mic_action = QAction("")
     battery_action = QAction("")
-    for a in (mic_action, battery_action):
+    device_action = QAction("")
+    device_action.setVisible(False)
+    for a in (mic_action, battery_action, device_action):
         a.setEnabled(False)
     toggle_action = QAction("Mute mic")
     quit_action = QAction("Quit")
     quit_action.triggered.connect(app.quit)
     menu.addAction(mic_action)
     menu.addAction(battery_action)
+    menu.addAction(device_action)
     menu.addSeparator()
     menu.addAction(toggle_action)
     menu.addSeparator()
@@ -105,6 +109,7 @@ def run(*, notify: bool = False) -> int:
         "charging": False,
         "connected": None,  # bool | None
         "low_notified": False,
+        "serial": None,     # str | None, device id from the puck
     }
 
     poke = threading.Event()  # set to poll right away (e.g. the headset just connected)
@@ -131,6 +136,9 @@ def run(*, notify: bool = False) -> int:
         toggle_action.setEnabled(state["connected"] is not False)
         battery_action.setText(bat)
         tray.setToolTip(f"HyperX Alpha 2\n{mic}\n{bat}")
+        if state["serial"]:
+            device_action.setText(f"Device: {state['serial']}")
+            device_action.setVisible(True)
 
     def toast(text: str) -> None:
         if notify:
@@ -170,6 +178,12 @@ def run(*, notify: bool = False) -> int:
 
     bridge = Bridge()
     bridge.event.connect(on_event)  # queued: emitted from the watcher thread
+
+    def on_serial(text: str) -> None:
+        state["serial"] = text
+        render()
+
+    bridge.serial.connect(on_serial)
     render()
     tray.show()
 
@@ -197,6 +211,24 @@ def run(*, notify: bool = False) -> int:
         # on request, so ask for both at startup, after a connect, and every POLL_S s.
         # Failures (headset off, puck unplugged) are skipped.
         while not stop_poll.is_set():
+            if state["serial"] is None:
+                try:
+                    bridge.serial.emit(control.read_info().serial)
+                except (TimeoutError, OSError, RuntimeError, SystemExit, ValueError):
+                    pass
+            # Cheap link check first: it catches a headset that went off or came back
+            # without a push event. Only changes are emitted (a "connected" event
+            # re-polls, so emitting every time would loop).
+            try:
+                link = control.read_connected()
+            except (TimeoutError, OSError, RuntimeError, SystemExit, ValueError):
+                link = None
+            if link is not None and state["connected"] is not link:
+                bridge.event.emit(events.Event(events.CODE_CONNECTED, int(link)))
+            if link is False:
+                poke.wait(POLL_S)
+                poke.clear()
+                continue
             try:
                 b = control.read_battery()
             except (TimeoutError, OSError, RuntimeError, SystemExit):

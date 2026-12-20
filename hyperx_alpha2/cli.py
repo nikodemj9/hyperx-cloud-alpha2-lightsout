@@ -265,6 +265,37 @@ def cmd_tray(notify: bool) -> None:
     raise SystemExit(tray.run(notify=notify))
 
 
+@main.command("info")
+def cmd_info() -> None:
+    """Print the device identifier and whether the headset is connected (read-only)."""
+    try:
+        i = control.read_info()
+    except TimeoutError:
+        raise click.ClickException("no reply from the puck")
+    click.echo(f"device id: {i.serial}")
+    try:
+        connected = control.read_connected()
+    except (TimeoutError, ValueError):
+        click.echo("headset: unknown")
+    else:
+        click.echo("headset: " + ("connected" if connected else "not connected"))
+
+
+@main.command("autostart")
+@click.argument("action", type=click.Choice(["enable", "disable", "status"]), default="status", required=False)
+@click.option("--notify", is_flag=True, help="Start the tray with desktop notifications.")
+def cmd_autostart(action: str, notify: bool) -> None:
+    """Start the tray icon at login (writes ~/.config/autostart/, Linux)."""
+    from . import autostart
+
+    if action == "enable":
+        click.echo(f"autostart enabled: {autostart.enable(notify)}")
+    elif action == "disable":
+        click.echo("autostart disabled" if autostart.disable() else "autostart was not enabled")
+    else:
+        click.echo("enabled" if autostart.is_enabled() else "disabled")
+
+
 @main.command("raw")
 @click.argument("bytes_hex", nargs=-1, required=True)
 def cmd_raw(bytes_hex: tuple[str, ...]) -> None:

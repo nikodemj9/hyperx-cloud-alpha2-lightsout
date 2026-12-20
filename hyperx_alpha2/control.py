@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
-from . import battery, buttons, device, mic, protocol, ring
+from . import battery, buttons, connection, device, info, mic, protocol, ring
 
 RGB = tuple[int, int, int]
 
@@ -72,6 +72,24 @@ def read_battery() -> battery.Battery:
     h = device.open_vendor()
     try:
         return battery.read(h)
+    finally:
+        h.close()
+
+
+def read_info() -> info.Info:
+    """Device identifier string and raw reply. TimeoutError if the puck doesn't answer."""
+    h = device.open_vendor()
+    try:
+        return info.read(h)
+    finally:
+        h.close()
+
+
+def read_connected() -> bool:
+    """True if the puck reports the headset as connected."""
+    h = device.open_vendor()
+    try:
+        return connection.read(h)
     finally:
         h.close()
 
