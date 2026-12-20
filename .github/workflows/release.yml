@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish a GitHub Release for the version in pyproject.toml"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,17 +31,26 @@ jobs:
       - name: Build the .deb
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VER="0.0.0~dev"; fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            if [ "${{ inputs.publish }}" = "true" ]; then
+              VER=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+            else
+              VER="0.0.0~dev"
+            fi
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
           sh packaging/build-deb.sh "$VER"
           ls -la *.deb
       - uses: actions/upload-artifact@v4
         with:
           name: deb
           path: "*.deb"
-      - name: Attach to the GitHub release
-        if: github.ref_type == 'tag'
+      - name: Publish the GitHub release
+        if: github.ref_type == 'tag' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" *.deb --title "$GITHUB_REF_NAME" --generate-notes \
-            || gh release upload "$GITHUB_REF_NAME" *.deb --clobber
+          TAG="v$VER"
+          NOTES="Install: \`sudo apt install ./hyperx-alpha2-lightsout_${VER}_amd64.deb\`, then log out and back in. The tray starts at login (GNOME needs the AppIndicator extension)."
+          gh release create "$TAG" *.deb --target "$GITHUB_SHA" --title "$TAG" --notes "$NOTES" --generate-notes \
+            || gh release upload "$TAG" *.deb --clobber
