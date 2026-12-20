@@ -7,6 +7,7 @@ the right interface: usage_page 0xFF13, interface_number 2.
 from __future__ import annotations
 
 import os
+import re
 import select
 import time
 from dataclasses import dataclass
@@ -149,6 +150,62 @@ def open_vendor():
             "Then replug the puck after installing the udev rule, or run once with sudo "
             "to confirm permissions are the blocker."
         ) from e
+
+
+def puck_hidraw_nodes() -> dict[int, str]:
+    """Map USB interface number -> /dev/hidrawN for every HID interface of the puck (Linux)."""
+    out: dict[int, str] = {}
+    root = Path("/sys/class/hidraw")
+    if not root.exists():
+        return out
+    for node in sorted(root.glob("hidraw*")):
+        try:
+            resolved = str((node / "device").resolve())
+            uevent = (node / "device" / "uevent").read_text(errors="replace").lower()
+        except OSError:
+            continue
+        if "0003:000003f0:000008be" not in uevent:
+            continue
+        m = re.search(r":1\.(\d+)/", resolved + "/")
+        if m:
+            out[int(m.group(1))] = f"/dev/{node.name}"
+    return out
+
+
+def listen_all(
+    on_report: Callable[[int, bytes], None],
+    *,
+    stop: Callable[[], bool] = lambda: False,
+    interfaces: Iterable[int] | None = None,
+) -> None:
+    """Read input reports from the puck interfaces and call on_report(iface, data).
+
+    Read-only: nothing is written to the device. Linux only (uses hidraw nodes).
+    `interfaces` limits which USB interfaces are opened (default: all). Raises
+    OSError if the device disappears while listening.
+    """
+    nodes = puck_hidraw_nodes()
+    if interfaces is not None:
+        wanted = set(interfaces)
+        nodes = {i: p for i, p in nodes.items() if i in wanted}
+    if not nodes:
+        raise SystemExit("No puck hidraw nodes found (is the puck plugged in? Linux only).")
+    fds: dict[int, int] = {}
+    try:
+        for iface, path in nodes.items():
+            try:
+                fds[os.open(path, os.O_RDONLY | os.O_CLOEXEC)] = iface
+            except OSError as e:
+                print(f"warning: cannot open {path} (iface {iface}): {e}")
+        if not fds:
+            raise SystemExit("Could not open any puck interface; check udev permissions.")
+        while not stop():
+            readable, _, _ = select.select(list(fds), [], [], 0.5)
+            for fd in readable:
+                on_report(fds[fd], os.read(fd, 256))
+    finally:
+        for fd in fds:
+            os.close(fd)
 
 
 def send_report(h, report: bytes, *, sleep_after_ms: int = 5) -> None:

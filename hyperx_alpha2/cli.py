@@ -190,6 +190,43 @@ def cmd_rainbow(period: int) -> None:
         click.echo("restored rainbow wave")
 
 
+@main.command("listen")
+@click.option("--all", "show_all", is_flag=True, help="Also show the vendor interface's periodic noise.")
+def cmd_listen(show_all: bool) -> None:
+    """Print input reports from every puck interface (find mute/volume/battery events).
+
+    Press the mute button, turn the volume dial, etc. Only reports that differ
+    from the previous one on the same interface are shown. Ctrl+C to stop.
+    """
+    last: dict[int, bytes] = {}
+    t0 = time.monotonic()
+
+    def on_report(iface: int, data: bytes) -> None:
+        if not show_all and last.get(iface) == data:
+            return
+        last[iface] = data
+        click.echo(f"{time.monotonic() - t0:8.2f}s  iface {iface}  [{len(data):2d}]  {data.hex(' ')}")
+
+    click.echo("Listening on all puck interfaces; press buttons on the headset/puck. Ctrl+C to stop.")
+    try:
+        device.listen_all(on_report)
+    except KeyboardInterrupt:
+        pass
+
+
+@main.command("tray")
+@click.option("--notify", is_flag=True, help="Show a desktop notification when mute changes.")
+def cmd_tray(notify: bool) -> None:
+    """Show the headset mic mute state as a system tray icon (Linux, needs PyQt6).
+
+    The puck only reports mute when it changes, so the icon starts grey and
+    becomes accurate after the first mute press.
+    """
+    from . import tray
+
+    raise SystemExit(tray.run(notify=notify))
+
+
 @main.command("raw")
 @click.argument("bytes_hex", nargs=-1, required=True)
 def cmd_raw(bytes_hex: tuple[str, ...]) -> None:
