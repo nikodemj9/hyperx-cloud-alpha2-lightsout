@@ -121,14 +121,21 @@ The last battery value is cached in
 headset reports it. `--notify` adds a desktop notification when mute changes and a
 one-time "battery low" warning at 15%.
 
-`--charge-ring` also makes the dial ring show the charge while the headset is
+The tray menu also has **Color settings…**, which opens the GUI window (the tray
+leaves the puck alone while it is open), and two checkable options: **Charging
+indicator on ring** and **Dark ring when headset is off**. Both are on by default and
+are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. Running
+`python gui/app.py` on Linux now starts in the tray; pass `--window` (or `--browser`,
+`--demo`) to open the window directly.
+
+The charging indicator makes the dial ring show the charge while the headset is
 charging: breathing red below 20%, breathing yellow up to 50%, breathing green above
 that, and solid green at 100%. These are live frames streamed from the tray (about 25
 per second, like NGenuity); nothing is written to flash, and the ring returns to its
 stored mode a couple of seconds after charging stops or the tray quits. Try the
-colors with `ringfx PERCENT`.
+colors with `ringfx PERCENT`. `--no-charge-ring` and `--no-dark-when-off` turn an option off for one run.
 
-`--dark-when-off` keeps the ring dark while the headset is off or disconnected, by
+The dark-ring option keeps the ring dark while the headset is off or disconnected, by
 streaming black live frames (one per second) from the tray. Nothing is written to
 flash, so the ring goes back to normal once the tray quits or the headset returns.
 

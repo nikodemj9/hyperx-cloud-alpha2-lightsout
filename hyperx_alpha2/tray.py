@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -35,13 +36,67 @@ def save_cached_battery(percent: int, path: Path | None = None) -> None:
         pass  # a cache; never fail the tray over it
 
 
+PREF_DEFAULTS = {"charge_ring": True, "dark_when_off": True}
+
+
+def _prefs_path() -> Path:
+    return _cache_path().with_name("tray-prefs.json")
+
+
+def load_prefs(path: Path | None = None) -> dict[str, bool]:
+    """Saved tray options (both ring indicators default to on)."""
+    prefs = dict(PREF_DEFAULTS)
+    try:
+        data = json.loads((path or _prefs_path()).read_text())
+    except (OSError, ValueError):
+        return prefs
+    if isinstance(data, dict):
+        for key in prefs:
+            if isinstance(data.get(key), bool):
+                prefs[key] = data[key]
+    return prefs
+
+
+def save_prefs(prefs: dict[str, bool], path: Path | None = None) -> None:
+    path = path or _prefs_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(prefs))
+    except OSError:
+        pass
+
+
+def gui_command() -> list[str] | None:
+    """Command that opens the colour-settings window, or None if it can't be found."""
+    script = Path(__file__).resolve().parents[1] / "gui" / "app.py"
+    if getattr(sys, "frozen", False) or not script.exists():
+        return None
+    return [sys.executable, str(script), "--window"]
+
+
 POLL_S = 30  # how often to ask the headset for its battery and mute state
 LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
 
 
-def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool = False) -> int:
+def run(
+    *,
+    notify: bool = False,
+    charge_ring: bool | None = None,
+    dark_when_off: bool | None = None,
+    open_gui: list[str] | None = None,
+) -> int:
+    """Run the tray. `charge_ring` / `dark_when_off` override the saved options for
+    this run when given (True/False); `open_gui` is the command for the menu's
+    "Color settings…" item (default: `gui_command()`)."""
+    prefs = load_prefs()
+    if charge_ring is not None:
+        prefs["charge_ring"] = charge_ring
+    if dark_when_off is not None:
+        prefs["dark_when_off"] = dark_when_off
+    gui_cmd = open_gui if open_gui is not None else gui_command()
+
     try:
-        from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, pyqtSignal
+        from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, pyqtSignal
         from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
         from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
     except ImportError as e:  # pragma: no cover
@@ -91,6 +146,14 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
     for a in (mic_action, battery_action, device_action):
         a.setEnabled(False)
     toggle_action = QAction("Mute mic")
+    gui_action = QAction("Color settings…")
+    gui_action.setEnabled(gui_cmd is not None)
+    charge_action = QAction("Charging indicator on ring")
+    charge_action.setCheckable(True)
+    charge_action.setChecked(prefs["charge_ring"])
+    dark_action = QAction("Dark ring when headset is off")
+    dark_action.setCheckable(True)
+    dark_action.setChecked(prefs["dark_when_off"])
     quit_action = QAction("Quit")
     quit_action.triggered.connect(app.quit)
     menu.addAction(mic_action)
@@ -98,6 +161,10 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
     menu.addAction(device_action)
     menu.addSeparator()
     menu.addAction(toggle_action)
+    menu.addSeparator()
+    menu.addAction(gui_action)
+    menu.addAction(charge_action)
+    menu.addAction(dark_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
@@ -110,6 +177,7 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
         "connected": None,  # bool | None
         "low_notified": False,
         "serial": None,     # str | None, device id from the puck
+        "gui": None,        # subprocess.Popen while the settings window is open
     }
 
     poke = threading.Event()  # set to poll right away (e.g. the headset just connected)
@@ -141,15 +209,20 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
             device_action.setText(f"Device: {state['serial']}")
             device_action.setVisible(True)
 
-    fx = ringfx.RingFx() if (charge_ring or dark_when_off) else None
+    fx = ringfx.RingFx()
 
     def update_ring() -> None:
-        if fx is None:
-            return
         effect = None
-        if dark_when_off and state["connected"] is False:
+        if state["gui"] is not None:
+            pass  # the settings window owns the puck; stay off it
+        elif prefs["dark_when_off"] and state["connected"] is False:
             effect = ringfx.DARK
-        elif charge_ring and state["connected"] is not False and state["battery_live"] and state["charging"]:
+        elif (
+            prefs["charge_ring"]
+            and state["connected"] is not False
+            and state["battery_live"]
+            and state["charging"]
+        ):
             effect = ringfx.choose(int(state["battery"]), True)
         fx.set(effect)
 
@@ -214,6 +287,42 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
 
     toggle_action.triggered.connect(toggle_mic)
 
+    def on_pref(key: str, value: bool) -> None:
+        prefs[key] = value
+        save_prefs(prefs)
+        update_ring()
+
+    charge_action.toggled.connect(lambda v: on_pref("charge_ring", v))
+    dark_action.toggled.connect(lambda v: on_pref("dark_when_off", v))
+
+    gui_timer = QTimer()
+    gui_timer.setInterval(1000)
+
+    def check_gui() -> None:
+        proc = state["gui"]
+        if proc is not None and proc.poll() is not None:
+            state["gui"] = None
+            gui_timer.stop()
+            gui_action.setEnabled(True)
+            poke.set()  # refresh mute and battery now that the puck is free
+            update_ring()
+
+    gui_timer.timeout.connect(check_gui)
+
+    def open_settings() -> None:
+        if gui_cmd is None or state["gui"] is not None:
+            return
+        try:
+            state["gui"] = subprocess.Popen(gui_cmd)
+        except OSError as e:
+            toast(f"Could not open settings: {e}")
+            return
+        gui_action.setEnabled(False)
+        update_ring()  # stops ring frames while the window talks to the puck
+        gui_timer.start()
+
+    gui_action.triggered.connect(open_settings)
+
     watcher = events.Watcher(bridge.event.emit)
     watcher.start()
 
@@ -224,6 +333,10 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
         # on request, so ask for both at startup, after a connect, and every POLL_S s.
         # Failures (headset off, puck unplugged) are skipped.
         while not stop_poll.is_set():
+            if state["gui"] is not None:  # leave the puck alone while the window is open
+                poke.wait(2)
+                poke.clear()
+                continue
             if state["serial"] is None:
                 try:
                     bridge.serial.emit(control.read_info().serial)
@@ -269,6 +382,8 @@ def run(*, notify: bool = False, charge_ring: bool = False, dark_when_off: bool 
     finally:
         stop_poll.set()
         poke.set()
-        if fx is not None:
-            fx.stop()
+        fx.stop()
+        proc = state["gui"]
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
         watcher.stop()

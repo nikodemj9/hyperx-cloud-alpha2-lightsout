@@ -613,6 +613,9 @@ def main(argv: list[str] | None = None) -> None:
     if hasattr(signal, "SIGUSR1"):  # `kill -USR1 <pid>` dumps every thread's stack
         faulthandler.register(signal.SIGUSR1, all_threads=True)
     parser = argparse.ArgumentParser(description=APP_NAME)
+    parser.add_argument("--window", action="store_true",
+                        help="open the colour-settings window (on Linux the app starts in the "
+                             "system tray by default)")
     parser.add_argument("--demo", action="store_true",
                         help="use an in-memory fake puck (no device access, nothing written)")
     parser.add_argument("--browser", action="store_true",
@@ -621,6 +624,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--no-open", action="store_true",
                         help="with --browser: serve the UI without opening a browser tab")
     args = parser.parse_args(argv)
+
+    if sys.platform.startswith("linux") and not (args.window or args.browser or args.demo):
+        from hyperx_alpha2 import tray
+
+        raise SystemExit(tray.run())
 
     native = not args.browser
     if native:

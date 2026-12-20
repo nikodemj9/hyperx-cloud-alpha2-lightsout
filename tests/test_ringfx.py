@@ -78,7 +78,8 @@ class RingFxThreadTests(unittest.TestCase):
 class AutostartFlagTests(unittest.TestCase):
     def test_flag_in_exec(self):
         self.assertIn("tray --charge-ring", autostart.entry(charge_ring=True))
-        self.assertNotIn("--charge-ring", autostart.entry())
+        self.assertNotIn("charge-ring", autostart.entry())
+        self.assertIn("tray --no-dark-when-off", autostart.entry(dark_when_off=False))
 
 
 class DarkTests(unittest.TestCase):

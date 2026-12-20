@@ -258,12 +258,17 @@ def cmd_mic(action: str) -> None:
 @main.command("tray")
 @click.option("--notify", is_flag=True, help="Show desktop notifications for mute changes and low battery.")
 @click.option(
-    "--charge-ring",
-    is_flag=True,
-    help="While charging, breathe the ring red (<20%), yellow (<=50%) or green; solid green at 100%.",
+    "--charge-ring/--no-charge-ring",
+    default=None,
+    help="While charging, breathe the ring red (<20%), yellow (<=50%) or green; solid green at 100%. "
+    "Default: the saved tray option (on).",
 )
-@click.option("--dark-when-off", is_flag=True, help="Keep the dial ring dark while the headset is off or disconnected.")
-def cmd_tray(notify: bool, charge_ring: bool, dark_when_off: bool) -> None:
+@click.option(
+    "--dark-when-off/--no-dark-when-off",
+    default=None,
+    help="Keep the dial ring dark while the headset is off or disconnected. Default: the saved tray option (on).",
+)
+def cmd_tray(notify: bool, charge_ring: bool | None, dark_when_off: bool | None) -> None:
     """Show headset mic mute state and battery in the system tray (Linux, needs PyQt6).
 
     Mute and battery are queried at startup and every 30 s, and mute button
@@ -293,9 +298,9 @@ def cmd_info() -> None:
 @main.command("autostart")
 @click.argument("action", type=click.Choice(["enable", "disable", "status"]), default="status", required=False)
 @click.option("--notify", is_flag=True, help="Start the tray with desktop notifications.")
-@click.option("--charge-ring", is_flag=True, help="Start the tray with the charging ring effect.")
-@click.option("--dark-when-off", is_flag=True, help="Start the tray with the ring dark while the headset is off.")
-def cmd_autostart(action: str, notify: bool, charge_ring: bool, dark_when_off: bool) -> None:
+@click.option("--charge-ring/--no-charge-ring", default=None, help="Force the charging ring effect on or off.")
+@click.option("--dark-when-off/--no-dark-when-off", default=None, help="Force the dark-when-off ring on or off.")
+def cmd_autostart(action: str, notify: bool, charge_ring: bool | None, dark_when_off: bool | None) -> None:
     """Start the tray icon at login (writes ~/.config/autostart/, Linux)."""
     from . import autostart
 
