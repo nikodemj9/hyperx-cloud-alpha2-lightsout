@@ -121,25 +121,41 @@ def run(
     except ImportError as e:  # pragma: no cover
         raise SystemExit(f"The tray needs PyQt6 (pip install PyQt6): {e}") from e
 
-    def make_icon(state: bool | None) -> QIcon:
-        """Mic glyph: grey = unknown, white = live, red with a slash = muted."""
+    def make_icon(kind: str) -> QIcon:
+        """Headset with a boom mic. kind: live (white), muted (red, slashed),
+        unknown (grey, headset state not read yet) or off (dim, with a "-" badge)."""
         size = 64
         pm = QPixmap(size, size)
         pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        color = QColor("#e5484d") if state else QColor("#9aa0a6" if state is None else "#f5f5f5")
-        pen = QPen(color, 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        p.setPen(pen)
-        p.setBrush(color)
-        p.drawRoundedRect(QRectF(23, 8, 18, 30), 9, 9)  # capsule
+        color = QColor({"live": "#f5f5f5", "muted": "#e5484d", "unknown": "#9aa0a6", "off": "#787c82"}[kind])
+        cap = Qt.PenCapStyle.RoundCap
+        p.setPen(QPen(color, 5, Qt.PenStyle.SolidLine, cap))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawArc(QRectF(15, 20, 34, 28), 180 * 16, 180 * 16)  # cradle
-        p.drawLine(QPointF(32, 48), QPointF(32, 57))
-        p.drawLine(QPointF(23, 57), QPointF(41, 57))
-        if state:
-            p.setPen(QPen(QColor("#e5484d"), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawLine(QPointF(10, 10), QPointF(54, 54))
+        p.drawArc(QRectF(11, 6, 42, 42), 0, 180 * 16)  # headband
+        p.drawLine(QPointF(11, 27), QPointF(11, 34))
+        p.drawLine(QPointF(53, 27), QPointF(53, 34))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        p.drawRoundedRect(QRectF(6, 30, 13, 20), 5, 5)  # earcups
+        p.drawRoundedRect(QRectF(45, 30, 13, 20), 5, 5)
+        p.setPen(QPen(color, 3, Qt.PenStyle.SolidLine, cap))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawArc(QRectF(10, 36, 30, 26), 180 * 16, 90 * 16)  # boom
+        p.drawLine(QPointF(25, 60), QPointF(36, 60))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        p.drawRoundedRect(QRectF(35, 55, 10, 8), 4, 4)  # mic capsule
+        if kind == "muted":
+            p.setPen(QPen(color, 5, Qt.PenStyle.SolidLine, cap))
+            p.drawLine(QPointF(8, 8), QPointF(56, 58))
+        elif kind == "off":
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#3c3f44"))
+            p.drawEllipse(QRectF(38, 36, 26, 26))
+            p.setPen(QPen(QColor("#ffffff"), 4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+            p.drawLine(QPointF(44, 49), QPointF(58, 49))
         p.end()
         return QIcon(pm)
 
@@ -156,8 +172,8 @@ def run(
             "(Ubuntu: gnome-shell-extension-appindicator)."
         )
 
-    icons = {None: make_icon(None), True: make_icon(True), False: make_icon(False)}
-    tray = QSystemTrayIcon(icons[None])
+    icons = {k: make_icon(k) for k in ("live", "muted", "unknown", "off")}
+    tray = QSystemTrayIcon(icons["unknown"])
     menu = QMenu()
     mic_action = QAction("")
     battery_action = QAction("")
@@ -215,9 +231,12 @@ def run(
         if state["connected"] is False:
             mic = "Headset off"
             muted = None
+            kind = "off"
         elif muted is None:
             mic = "Mic: unknown"
+            kind = "unknown"
         else:
+            kind = "muted" if muted else "live"
             mic = "Mic: MUTED" if muted else "Mic: live"
         if battery is None:
             bat = "Battery: unknown"
@@ -225,7 +244,7 @@ def run(
             bat = f"Battery: {battery}%" + (" (charging)" if state["charging"] else "")
             if not state["battery_live"] or state["connected"] is False:
                 bat += " (last seen)"
-        tray.setIcon(icons[muted])
+        tray.setIcon(icons[kind])
         mic_action.setText(mic)
         toggle_action.setText("Unmute mic" if muted else "Mute mic")
         toggle_action.setEnabled(state["connected"] is not False)
