@@ -5,6 +5,8 @@ click>=8.1
 # uses Qt from pip (PyQt6 + WebEngine), so no system GTK packages are needed.
 nicegui[native]>=4.0; python_version >= "3.11"
 pywebview[qt]>=5.0; python_version >= "3.11" and sys_platform == "linux"
+# Tray icon on Windows (on Linux PyQt6 comes with pywebview[qt] above).
+PyQt6>=6.5; sys_platform == "win32"
 # Build-only (not needed to run from source):
 #   pyinstaller   - package the standalone GUI binary
 #   pillow        - regenerate the app icon (tools/make_icon.py)

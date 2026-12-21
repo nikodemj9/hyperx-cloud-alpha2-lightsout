@@ -269,7 +269,7 @@ def cmd_mic(action: str) -> None:
     help="Keep the dial ring dark while the headset is off or disconnected. Default: the saved tray option (on).",
 )
 def cmd_tray(notify: bool, charge_ring: bool | None, dark_when_off: bool | None) -> None:
-    """Show headset mic mute state and battery in the system tray (Linux, needs PyQt6).
+    """Show headset mic mute state and battery in the system tray (Linux and Windows, needs PyQt6).
 
     Mute and battery are queried at startup and every 30 s, and mute button
     presses update the icon immediately.
@@ -304,7 +304,7 @@ def cmd_info() -> None:
 @click.option("--charge-ring/--no-charge-ring", default=None, help="Force the charging ring effect on or off.")
 @click.option("--dark-when-off/--no-dark-when-off", default=None, help="Force the dark-when-off ring on or off.")
 def cmd_autostart(action: str, notify: bool, charge_ring: bool | None, dark_when_off: bool | None) -> None:
-    """Start the tray icon at login (writes ~/.config/autostart/, Linux)."""
+    """Start the tray icon at login (Linux: ~/.config/autostart/; Windows: the per-user Run key)."""
     from . import autostart
 
     if action == "enable":

@@ -18,6 +18,7 @@ dependencies = ["hidapi>=0.14.0", "click>=8.1"]
 gui = [
     "nicegui[native]>=4.0",
     "pywebview[qt]>=5.0; sys_platform == 'linux'",
+    "PyQt6>=6.5; sys_platform == 'win32'",  # the tray icon on Windows
 ]
 
 [project.urls]
