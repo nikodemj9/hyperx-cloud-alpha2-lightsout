@@ -36,8 +36,8 @@ pyinstaller hyperx-alpha2-gui.spec         # -> dist/hyperx-alpha2-lightsout(.ex
 or `choco install innosetup`). Run it from the repo root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.0
-# -> dist\hyperx-alpha2-lightsout-0.2.0-setup.exe
+powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.1
+# -> dist\hyperx-alpha2-lightsout-0.2.1-setup.exe
 ```
 
 If Inno Setup is installed somewhere else, add `-Iscc "D:\path\to\ISCC.exe"`. The installer

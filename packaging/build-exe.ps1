@@ -1,6 +1,6 @@
 # Build the Windows app: PyInstaller exe, then the Inno Setup installer.
 # Run on Windows from the repo root:
-#   powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.0
+#   powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.1
 # If Inno Setup is somewhere else, add: -Iscc "D:\path\to\ISCC.exe"
 # Requires: Python with requirements.txt + pyinstaller, and Inno Setup 6 (winget install --id JRSoftware.InnoSetup -e).
 param(
