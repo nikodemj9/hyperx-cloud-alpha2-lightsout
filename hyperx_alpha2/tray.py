@@ -1,22 +1,22 @@
-"""System tray icon showing the headset's mic mute state and battery (Linux, needs PyQt6)."""
+"""System tray icon showing the headset's mic mute state and battery (Linux and Windows, needs PyQt6)."""
 from __future__ import annotations
 
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
-from . import control, events, notifwatch, ringfx
+from . import control, events, notifwatch, paths, ringfx
 
 APP_ID = "hyperx-alpha2-lightsout"
 
 
 def _cache_path() -> Path:
-    base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    return base / "hyperx-alpha2-lightsout" / "tray-state.json"
+    return paths.config_dir() / "tray-state.json"
 
 
 def load_cached_battery(path: Path | None = None) -> int | None:
@@ -85,12 +85,18 @@ LOW_BATTERY = 15  # percent; notify once when the battery falls to this level
 def acquire_single_instance():
     """Lock so only one tray runs per login. Returns the lock file (keep it open), or
     None if another tray already holds it."""
-    import fcntl
-
-    base = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
-    f = open(base / "hyperx-alpha2-tray.lock", "w")
+    base = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    # Append, not "w": on Windows, truncating a file another process has locked fails.
+    f = open(base / "hyperx-alpha2-tray.lock", "a")
     try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         f.close()
         return None
@@ -195,7 +201,11 @@ def run(
     blink_action.setChecked(prefs["notify_blink"])
     if not notifwatch.available():
         blink_action.setEnabled(False)
-        blink_action.setToolTip("Needs dbus-monitor (Ubuntu: sudo apt install dbus-bin)")
+        blink_action.setToolTip(
+            "Needs dbus-monitor (Ubuntu: sudo apt install dbus-bin)"
+            if sys.platform.startswith("linux")
+            else "Not available on Windows yet"
+        )
     quit_action = QAction("Quit")
     quit_action.triggered.connect(app.quit)
     menu.addAction(mic_action)
@@ -207,7 +217,8 @@ def run(
     menu.addAction(gui_action)
     menu.addAction(charge_action)
     menu.addAction(dark_action)
-    menu.addAction(blink_action)
+    if sys.platform.startswith("linux"):  # notification blink needs dbus-monitor (Linux only)
+        menu.addAction(blink_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
@@ -388,6 +399,12 @@ def run(
         gui_timer.start()
 
     gui_action.triggered.connect(open_settings)
+    # Double-clicking the tray icon opens the same settings window.
+    tray.activated.connect(
+        lambda reason: open_settings()
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick
+        else None
+    )
 
     watcher = events.Watcher(bridge.event.emit)
     watcher.start()
