@@ -349,8 +349,8 @@ def run(
         # (volume pop-ups and the like), our own toasts, and Do Not Disturb.
         if not prefs["notify_blink"] or n.replaces_id or "hyperx" in n.app.lower():
             return
-        if state["gui"] is not None or state["connected"] is False:
-            return
+        if state["gui"] is not None:
+            return  # the settings window owns the puck
         now = time.monotonic()
         if now - last_blink[0] < NOTIFY_MIN_GAP_S or notifwatch.dnd_active():
             return

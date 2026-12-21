@@ -133,7 +133,8 @@ are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. Running
 times when a desktop notification arrives. It watches the session bus with
 `dbus-monitor` (Ubuntu: `sudo apt install dbus-bin` if missing), ignores updates to
 existing notifications and the tray's own toasts, skips GNOME Do Not Disturb, and
-waits 3 s between flashes. Only the sending app's name is read, never the text.
+waits 3 s between flashes. It also flashes while the headset is off, since the ring is
+driven by the puck. Only the sending app's name is read, never the text.
 
 The charging indicator makes the dial ring show the charge while the headset is
 charging: breathing red below 20%, breathing yellow up to 50%, breathing green above
