@@ -49,8 +49,8 @@ page. Run it. It installs for your user only (no admin rights), adds Start menu 
 and by default starts the tray icon at sign-in. Double-click the tray icon to open the
 color settings.
 
-The installer isn't code-signed, so SmartScreen shows "Windows protected your PC". Click
-**More info → Run anyway**.
+The installer isn't code-signed, so SmartScreen may show "Windows protected your PC". If it
+does, click **More info → Run anyway**.
 
 ### Run from source (Windows and Linux)
 
@@ -142,9 +142,6 @@ Ubuntu it needs `dbus-bin` (`sudo apt install dbus-bin`) if it's missing.
 
 Add `--notify` to `tray` for desktop notifications when the mic state changes and a
 one-time warning when the battery drops to 15%.
-
-If the puck is attached to a virtual machine, Linux can't see it, and the tray shows the
-last known state until it comes back.
 
 ### Command line
 
