@@ -606,6 +606,15 @@ def _is_hex(text: str | None) -> bool:
         return False
 
 
+def _free_port() -> int:
+    """A port nothing is listening on right now (llama-server and others often use 8080)."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def main(argv: list[str] | None = None) -> None:
     multiprocessing.freeze_support()  # native mode spawns the window process
     logging.basicConfig(level=os.environ.get("HYPERX_LOG", "WARNING").upper(),
@@ -620,7 +629,8 @@ def main(argv: list[str] | None = None) -> None:
                         help="use an in-memory fake puck (no device access, nothing written)")
     parser.add_argument("--browser", action="store_true",
                         help="open in the default web browser instead of a native window")
-    parser.add_argument("--port", type=int, default=None, help="local port for the UI server")
+    parser.add_argument("--port", type=int, default=None,
+                        help="local port for the UI server (default: any free port)")
     parser.add_argument("--no-open", action="store_true",
                         help="with --browser: serve the UI without opening a browser tab")
     args = parser.parse_args(argv)
@@ -660,7 +670,7 @@ def main(argv: list[str] | None = None) -> None:
         title=APP_NAME,
         native=native,
         window_size=(1180, 860) if native else None,
-        port=args.port,
+        port=args.port or _free_port(),
         favicon=ICON if ICON.exists() else None,
         reload=False,
         show=not args.no_open,
