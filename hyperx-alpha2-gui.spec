@@ -10,6 +10,8 @@
 # NiceGUI serves its own static files (Vue/Quasar bundles) at runtime, so the
 # whole package directory is shipped as data (what `nicegui-pack` does too).
 import os
+import re
+import sys
 import nicegui
 from PyInstaller.utils.hooks import collect_submodules
 
@@ -30,6 +32,18 @@ a = Analysis(
     excludes=[],
     cipher=block_cipher,
 )
+# On Linux, leave the C++/GLib runtime to the host. The build host's copies would shadow
+# the user's own: the system GIO modules then fail with "undefined symbol g_task_set_static_name"
+# and system libLLVM (loaded for VA-API) with "GLIBCXX_3.4.32 not found". Only the sonames are
+# dropped; the hashed copies auditwheel vendored for hidapi stay, because hidapi needs them.
+if sys.platform.startswith("linux"):
+    HOST_PROVIDED = re.compile(
+        r"^(libstdc\+\+\.so\.6|libgcc_s\.so\.1|libffi\.so\.8|"
+        r"libglib-2\.0\.so\.0|libgio-2\.0\.so\.0|libgobject-2\.0\.so\.0|"
+        r"libgmodule-2\.0\.so\.0|libgthread-2\.0\.so\.0|"
+        r"libmount\.so\.1|libblkid\.so\.1|libselinux\.so\.1|libpcre2-8\.so\.0)$")
+    a.binaries = [b for b in a.binaries if not HOST_PROVIDED.match(os.path.basename(b[0]))]
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
