@@ -1,52 +1,74 @@
 <div align="center">
   <img src="assets/icon.svg" width="96" alt="">
   <h1>HyperX Alpha 2 LightsOut</h1>
-  <p>Turn off (or recolor) the LEDs on the HyperX Cloud Alpha 2 Wireless control puck — on Linux and Windows, without NGenuity.</p>
+  <p>Control the LEDs on the HyperX Cloud Alpha 2 Wireless control puck, and see your headset's battery and mic state, on Linux and Windows. No NGenuity needed.</p>
 </div>
 
-The official HyperX NGenuity app only exposes the dial-ring brightness slider, never
-the six action-button LEDs, and it doesn't run on Linux at all. This project talks to
-the puck's HID protocol directly so you can:
+The official NGenuity app only lets you change the dial ring's brightness. It can't
+touch the six action-button LEDs, and it doesn't run on Linux. LightsOut talks to the
+puck directly so you can:
 
-- Turn the **dial ring** off or set its brightness (persists in firmware).
-- Set **per-button LED colors** or darken them (persists to flash, reversible).
-- Read the headset's **battery level** and **mic mute state**, and **mute or unmute
-  the mic from the PC**, from the CLI or a Linux **system tray icon**.
+- Turn the **dial ring** off, or set its brightness. The setting stays on the puck.
+- Set a **color for each action button**, or dim them. You can switch them back to the
+  factory colors at any time.
+- See the headset's **battery level** and whether the **mic is muted**, and mute or
+  unmute the mic from your PC.
 
-Available as a small **GUI** or a **CLI**, on Linux and Windows. The tray icon is
-Linux only.
-
-> This is a fork of [peroxy/hyperx-cloud-alpha2-lightsout](https://github.com/peroxy/hyperx-cloud-alpha2-lightsout)
-> (MIT). It replaces the Tkinter GUI with a NiceGUI app and adds the headset battery,
-> mic mute status and control, and the Linux tray icon. Credit for the original puck
-> protocol work and the CLI goes to its author.
+It comes as a small **window** (the color editor), a **command line tool**, and on
+Linux a **system tray icon**.
 
 > Only the wireless **control puck** is supported (USB ID `03f0:08be`). Settings are
-> written to the puck and persist across reboots and unplugging.
+> written to the puck and survive reboots and unplugging.
+
+> This is a fork of [peroxy/hyperx-cloud-alpha2-lightsout](https://github.com/peroxy/hyperx-cloud-alpha2-lightsout)
+> (MIT). Credit for the original puck protocol work and the CLI goes to its author.
 
 ## Install
 
-There are no prebuilt packages for this fork yet. Run it from source (below), or
-[build your own](#build-from-source) standalone binary or Linux `.deb`.
+### Linux (Ubuntu / Debian)
 
-### Run from source (CLI or GUI)
-The CLI works anywhere Python 3.9+ runs; the GUI needs Python 3.11+:
+Tagged releases ship a `.deb` on the [GitHub Releases](https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout/releases)
+page:
 
 ```bash
-git clone https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout.git
-cd hyperx-cloud-alpha2-lightsout
-python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-python -m hyperx_alpha2.cli off                 # CLI: ring off
-python gui/app.py                               # GUI (native window)
-python gui/app.py --browser                     # GUI in your web browser
-python gui/app.py --demo                        # try the GUI without a puck
+sudo apt install ./hyperx-alpha2-lightsout_<version>_amd64.deb
 ```
 
-### Linux: device access
-Install the udev rule so the puck can be used without root, and be in the `plugdev`
-group it grants access to:
+Then log out and back in. The tray icon starts at login. On GNOME you need the
+AppIndicator extension (`gnome-shell-extension-appindicator` on Ubuntu) for the tray
+icon to show.
+
+The package installs a udev rule, so the puck works without root. It also adds you to
+the `plugdev` group. Replug the puck after installing.
+
+### Windows installer
+
+Tagged releases ship a Windows installer, `hyperx-alpha2-lightsout-<version>-setup.exe`,
+on the [GitHub Releases](https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout/releases)
+page. Run it. It installs for your user only (no admin rights), adds Start menu entries,
+and by default starts the tray icon at sign-in. Double-click the tray icon to open the
+color settings.
+
+The installer isn't code-signed, so SmartScreen may show "Windows protected your PC". If it
+does, click **More info → Run anyway**.
+
+### Run from source (Windows and Linux)
+
+The command line tool works on Python 3.9+. The window needs Python 3.11+:
+
+```powershell
+git clone https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout.git
+cd hyperx-cloud-alpha2-lightsout
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+python gui/app.py                  # the color editor window
+python -m hyperx_alpha2.cli off    # command line
+```
+
+On Linux, activate the venv with `. .venv/bin/activate` instead. Running from source also
+needs the udev rule so the puck works without root:
 
 ```bash
 sudo cp udev/99-hyperx-alpha2.rules /etc/udev/rules.d/
@@ -54,150 +76,118 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 sudo usermod -aG plugdev $USER      # then log out/in; replug the puck
 ```
 
+Try the window without a puck: `python gui/app.py --demo`.
+
 ## Usage
 
-### GUI
-Built with [NiceGUI](https://nicegui.io), shown in a native window.
+### Color editor (window)
 
-- **Buttons:** a 2×3 grid that matches the puck. Each tile has an on/off switch and
-  its own brightness slider. The brightness scales the button's color without
-  changing its hue, so you don't have to pick darker shades of black to dim it.
-- **Color editor:** a spectrum picker, hex input and palette. They edit the selected
-  button; Shift/Ctrl-click tiles to edit several at once.
-- **Copy/paste:** copy a button's color and brightness, then paste it onto other
-  buttons (or "Paste to selected").
-- **Apply:** edits are staged, marked "unsaved", and written to the puck in one
-  flash write when you press **Apply to puck**. **Revert** discards them, and
-  **Factory colors** stages the original colors.
-- **Dial ring:** global brightness (applied when you release the slider), a static
-  color with live preview and **Save color to puck**, or the factory rainbow wave
-  with an adjustable speed.
+Built with [NiceGUI](https://nicegui.io) and shown in a native window.
 
-The hue and brightness of buttons you switch off are remembered in
-`~/.config/hyperx-alpha2-lightsout/settings.json` (`%APPDATA%` on Windows), because
-the puck only stores near-black for them.
+- **Buttons:** a 2×3 grid that matches the puck. Each tile has an on/off switch and its
+  own brightness slider. Brightness scales the color without changing its hue, so you
+  don't need to pick a darker shade to dim a button.
+- **Color editor:** a spectrum picker, hex input and palette. Shift- or Ctrl-click tiles
+  to edit several at once.
+- **Copy and paste:** copy one button's color and brightness, then paste it onto others
+  (or "Paste to selected").
+- **Apply:** edits are staged and marked "unsaved" until you press **Apply to puck**,
+  which writes them in one go. **Revert** discards them. **Factory colors** stages the
+  original colors.
+- **Dial ring:** global brightness (applied when you release the slider), a static color
+  with live preview and **Save color to puck**, or the factory rainbow wave with an
+  adjustable speed.
 
-### CLI
+Button colors you've switched off are remembered in
+`~/.config/hyperx-alpha2-lightsout/settings.json` (`%APPDATA%` on Windows), because the
+puck only stores near-black for them.
+
+On Linux, `python gui/app.py` starts in the tray. Pass `--window` to open the window
+directly, `--browser` to open it in your web browser, or `--demo` to try it without a
+puck.
+
+### Tray icon (Linux and Windows)
+
+The tray icon shows the headset's state. On Windows it's in the notification area (the `^`
+overflow):
+
+- **White:** mic is live.
+- **Red with a slash:** mic is muted.
+- **Grey:** not read yet.
+- **Dim with a "−" badge:** headset is off or disconnected.
+
+The tooltip and menu show the mic state and battery percent. Use the **Mute mic /
+Unmute mic** item to change the mic. Pressing the headset's mute button updates the
+icon right away. Battery and mic state refresh at startup, after the headset reconnects,
+and every 30 seconds. The last battery reading is kept and shown as "last seen" until
+the headset reports again.
+
+The menu also has:
+
+- **Color settings…**: opens the color editor. The tray leaves the puck alone while it's open.
+- **Charging indicator on ring**: the dial ring shows the charge while the headset
+  charges. Breathing red below 20%, yellow up to 50%, green above that, and solid green
+  at 100%.
+- **Dark ring when headset is off**: keeps the ring dark while the headset is off or
+  disconnected.
+
+Both options are on by default. Their settings are saved in
+`~/.config/hyperx-alpha2-lightsout/tray-prefs.json` (`%APPDATA%\hyperx-alpha2-lightsout` on
+Windows). The ring effects are temporary:
+nothing is written to the puck's memory, and the ring returns to its stored mode a few
+seconds after the tray quits or the effect ends.
+
+Start the tray at login with `python -m hyperx_alpha2.cli autostart enable`. The `.deb`
+and the Windows installer do this for you. On Windows, `autostart enable` writes the same
+per-user Run entry as the installer.
+
+**Blink ring on new notification** (on by default) flashes the ring blue three times
+when a desktop notification arrives. It only reads the name of the app that sent it,
+never the text. It skips GNOME Do Not Disturb and waits 3 seconds between flashes. On
+Ubuntu it needs `dbus-bin` (`sudo apt install dbus-bin`) if it's missing.
+
+Add `--notify` to `tray` for desktop notifications when the mic state changes and a
+one-time warning when the battery drops to 15%.
+
+### Command line
 
 ```bash
 python -m hyperx_alpha2.cli off            # dial ring off (persistent)
-python -m hyperx_alpha2.cli bright 50      # ring brightness 0..255
-python -m hyperx_alpha2.cli color blue     # permanent static ring color (flash)
-python -m hyperx_alpha2.cli rainbow        # restore factory rainbow wave
-python -m hyperx_alpha2.cli dump           # list the puck's HID interfaces
+python -m hyperx_alpha2.cli bright 50      # ring brightness, 0..255
+python -m hyperx_alpha2.cli color blue     # permanent static ring color
+python -m hyperx_alpha2.cli rainbow        # restore the factory rainbow wave
+python -m hyperx_alpha2.cli ringfx 35      # preview the charging ring colors for 35% (10 s)
 ```
 
-Headset status and mic mute (the headset must be on and connected):
+Headset status (the headset must be on and connected):
 
 ```bash
 python -m hyperx_alpha2.cli battery        # e.g. "53%" or "87% (charging)"
 python -m hyperx_alpha2.cli mic            # print "muted" or "live"
 python -m hyperx_alpha2.cli mic mute       # also: unmute, toggle (prints the state read back)
 python -m hyperx_alpha2.cli info           # device id and whether the headset is connected
-python -m hyperx_alpha2.cli tray           # system tray icon (Linux), see below
+python -m hyperx_alpha2.cli tray           # system tray icon (Linux), add --notify for notifications
 python -m hyperx_alpha2.cli autostart enable   # start the tray at login (Linux); also: disable, status
-python -m hyperx_alpha2.cli ringfx 35      # preview the charging ring effect for 35% (10 s)
-python -m hyperx_alpha2.cli listen         # print raw puck reports (Linux), for debugging
 ```
 
-These only read from the puck, except `mic mute|unmute|toggle`, which sends the same
-mute command NGenuity does. That command only changes the headset's mute state; this
-tool doesn't write anything to flash for it, and whether the headset keeps it across a
-power cycle hasn't been checked. They were developed and tested on Linux; `battery` and `mic`
-use the same HID access as the rest of the CLI, but haven't been tried on Windows.
-
-### Tray icon (Linux)
-
-```bash
-python -m hyperx_alpha2.cli tray           # add --notify for desktop notifications
-```
-
-Shows a headset icon with a boom mic (white = live, red with a slash = muted, grey =
-not read yet, dim with a "−" badge = headset off or disconnected), with the
-mic state and battery percent in the tooltip and menu, and a **Mute mic / Unmute mic**
-menu item. Mute and battery are read at startup, after the headset reconnects and
-every 30 seconds; pressing the headset's mute button updates the icon immediately.
-The last battery value is cached in
-`~/.config/hyperx-alpha2-lightsout/tray-state.json` and shown as "last seen" until the
-headset reports it. `--notify` adds a desktop notification when mute changes and a
-one-time "battery low" warning at 15%.
-
-The tray menu also has **Color settings…**, which opens the GUI window (the tray
-leaves the puck alone while it is open), and two checkable options: **Charging
-indicator on ring** and **Dark ring when headset is off**. Both are on by default and
-are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. Running
-`python gui/app.py` on Linux now starts in the tray; pass `--window` (or `--browser`,
-`--demo`) to open the window directly.
-
-**Blink ring on new notification** (also on by default) flashes the ring blue three
-times when a desktop notification arrives. It watches the session bus with
-`dbus-monitor` (Ubuntu: `sudo apt install dbus-bin` if missing), ignores updates to
-existing notifications and the tray's own toasts, skips GNOME Do Not Disturb, and
-waits 3 s between flashes. Only the sending app's name is read, never the text.
-
-The charging indicator makes the dial ring show the charge while the headset is
-charging: breathing red below 20%, breathing yellow up to 50%, breathing green above
-that, and solid green at 100%. These are live frames streamed from the tray (about 25
-per second, like NGenuity); nothing is written to flash, and the ring returns to its
-stored mode a couple of seconds after charging stops or the tray quits. Try the
-colors with `ringfx PERCENT`. `--no-charge-ring` and `--no-dark-when-off` turn an option off for one run.
-
-The dark-ring option keeps the ring dark while the headset is off or disconnected, by
-streaming black live frames (one per second) from the tray. Nothing is written to
-flash, so the ring goes back to normal once the tray quits or the headset returns.
-
-It needs PyQt6 (already installed with the GUI requirements on Linux) and a tray host.
-On GNOME that means the AppIndicator extension (Ubuntu:
-`gnome-shell-extension-appindicator`). If the puck is attached to a virtual machine,
-Linux can't see it and the tray shows the last known state until it comes back.
-
-## Protocol notes
-
-Everything here was reverse engineered from USB captures; byte layouts for the puck's
-vendor interface (interface 2, usage page `0xFF13`, 64-byte reports):
-
-| Message | Bytes | Meaning |
-|---|---|---|
-| Device info query | `10 01` → `11 01 <ASCII id> 00 …` | identifier string; the rest of the reply is not decoded |
-| Connection query | `52 01` → `53 01 CC` | `01` = headset connected (the `00` case has not been captured) |
-| Battery query | `50 02` → `51 02 PP 00 xx 00 FF …` | `PP` = percent, bit 7 of byte 6 = charging |
-| Mic state query | `60 02` → `61 02 5A 00 MM 10 00 00 …` | `MM` = `01` muted, `00` live |
-| Mic mute set | `60 01 MM 10 00 00 00 11 00 00 80 01 10 01` | acked only, no event is sent back |
-| Event: mute button | `FB 0D 01` / `FB 0D 00` | muted / live |
-| Event: battery | `FB 13 00 PP` | percent, sent when it changes |
-| Event: charger | `FB 09 01` / `FB 09 00` | plugged in / unplugged |
-| Event: headset | `FB 0A 01` / `FB 0A 00` | connected / powered off |
-| Event: volume dial | `FB 19 NN` | dial position |
-
-The other bytes of the `61 02` reply and the other `FB` codes (`0E`, `10`, `17`, `18`,
-`1A`, `1D`) are not decoded. The battery query layout is also documented by the
-[HaloBattery](https://github.com/HeyOkay/HaloBattery) project; the rest comes from
-captures of NGenuity talking to the puck. Use `listen` to see the events yourself.
-
-## Build from source
-
-Standalone binaries are built with [PyInstaller](https://pyinstaller.org) (it cannot
-cross-compile — build each OS on that OS):
-
-```bash
-pip install pyinstaller
-pyinstaller hyperx-alpha2-gui.spec         # -> dist/hyperx-alpha2-lightsout(.exe)
-```
-
-To build the Linux `.deb` (binary + udev rule + menu icon + launcher), see the
-packaging steps in [`packaging/`](packaging/build-deb.sh). Installing it also installs
-the udev rule and adds you to `plugdev`.
-
-A self-built Windows `.exe` is unsigned, so SmartScreen shows "Windows protected your
-PC" → click **More info → Run anyway**.
+The `mic mute`, `unmute` and `toggle` commands change only the headset's mute state. They
+don't write anything to the headset's memory. Whether the headset remembers the mute
+state across a power cycle hasn't been checked yet. The battery and mic commands were
+developed and tested on Linux. They haven't been tried on Windows.
 
 ## Notes
 
-- Button LEDs can't be set to pure black `(0,0,0)` (a firmware quirk skips it); the
-  app uses near-black `(1,1,1)` for "off", which is visually dark.
-- Button color changes write to flash. They're reversible — the bundled default-color
-  backup restores the factory colors ("Factory colors" in the GUI).
+- Button LEDs can't be set to pure black. The puck's firmware skips it, so "off" uses
+  near-black, which looks dark.
+- Button color changes are saved to the puck's memory. Use **Factory colors** to restore
+  the original colors.
+- Tested on one Cloud Alpha 2 Wireless on Ubuntu. The Windows build is newer and less tested.
+
+## Contributing
+
+Protocol notes, build steps, tests and the release process are in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

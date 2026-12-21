@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import select
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -180,10 +181,12 @@ def listen_all(
 ) -> None:
     """Read input reports from the puck interfaces and call on_report(iface, data).
 
-    Read-only: nothing is written to the device. Linux only (uses hidraw nodes).
-    `interfaces` limits which USB interfaces are opened (default: all). Raises
-    OSError if the device disappears while listening.
+    Read-only: nothing is written to the device. On Linux this reads the hidraw nodes;
+    elsewhere (Windows) it uses hidapi. `interfaces` limits which USB interfaces are
+    opened (default: all). Raises OSError if the device disappears while listening.
     """
+    if not sys.platform.startswith("linux"):
+        return _listen_hidapi(on_report, stop=stop, interfaces=interfaces)
     nodes = puck_hidraw_nodes()
     if interfaces is not None:
         wanted = set(interfaces)
@@ -206,6 +209,43 @@ def listen_all(
     finally:
         for fd in fds:
             os.close(fd)
+
+
+def _listen_hidapi(
+    on_report: Callable[[int, bytes], None],
+    *,
+    stop: Callable[[], bool] = lambda: False,
+    interfaces: Iterable[int] | None = None,
+) -> None:
+    """listen_all() for hidapi platforms (Windows): poll each interface without blocking."""
+    wanted = None if interfaces is None else set(interfaces)
+    handles: list[tuple[int, "hid.device"]] = []
+    try:
+        for info in enumerate_puck():
+            if wanted is not None and info.interface_number not in wanted:
+                continue
+            h = hid.device()
+            try:
+                h.open_path(info.path)
+                h.set_nonblocking(True)
+            except OSError as e:
+                print(f"warning: cannot open puck interface {info.interface_number}: {e}")
+                continue
+            handles.append((info.interface_number, h))
+        if not handles:
+            raise SystemExit("Could not open any puck interface (is the puck plugged in?).")
+        while not stop():
+            data_seen = False
+            for iface, h in handles:
+                data = h.read(64)
+                if data:
+                    data_seen = True
+                    on_report(iface, bytes(data))
+            if not data_seen:
+                time.sleep(0.02)
+    finally:
+        for _, h in handles:
+            h.close()
 
 
 def send_report(h, report: bytes, *, sleep_after_ms: int = 5) -> None:

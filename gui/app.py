@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nicegui import app, run, ui  # noqa: E402
 
-from hyperx_alpha2 import colors, control, editor, flash  # noqa: E402
+from hyperx_alpha2 import colors, control, editor, flash, paths  # noqa: E402
 from hyperx_alpha2.demo import DemoBackend  # noqa: E402
 
 log = logging.getLogger("hyperx_alpha2.gui")
@@ -61,11 +61,7 @@ ICON = _resource_root() / "assets" / "icon_256.png"
 
 
 def _config_dir() -> Path:
-    if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home())) / APP_ID
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP_ID
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / APP_ID
+    return paths.config_dir()
 
 
 class Settings:
@@ -606,6 +602,15 @@ def _is_hex(text: str | None) -> bool:
         return False
 
 
+def _free_port() -> int:
+    """A port nothing is listening on right now (llama-server and others often use 8080)."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def main(argv: list[str] | None = None) -> None:
     multiprocessing.freeze_support()  # native mode spawns the window process
     logging.basicConfig(level=os.environ.get("HYPERX_LOG", "WARNING").upper(),
@@ -614,18 +619,22 @@ def main(argv: list[str] | None = None) -> None:
         faulthandler.register(signal.SIGUSR1, all_threads=True)
     parser = argparse.ArgumentParser(description=APP_NAME)
     parser.add_argument("--window", action="store_true",
-                        help="open the colour-settings window (on Linux the app starts in the "
-                             "system tray by default)")
+                        help="open the colour-settings window (on Linux and Windows the app "
+                             "starts in the system tray by default)")
+    parser.add_argument("--tray", action="store_true",
+                        help="start the system tray icon (the default on Linux and Windows; "
+                             "accepted for clarity)")
     parser.add_argument("--demo", action="store_true",
                         help="use an in-memory fake puck (no device access, nothing written)")
     parser.add_argument("--browser", action="store_true",
                         help="open in the default web browser instead of a native window")
-    parser.add_argument("--port", type=int, default=None, help="local port for the UI server")
+    parser.add_argument("--port", type=int, default=None,
+                        help="local port for the UI server (default: any free port)")
     parser.add_argument("--no-open", action="store_true",
                         help="with --browser: serve the UI without opening a browser tab")
     args = parser.parse_args(argv)
 
-    if sys.platform.startswith("linux") and not (args.window or args.browser or args.demo):
+    if (args.tray or sys.platform in ("linux", "win32")) and not (args.window or args.browser or args.demo):
         from hyperx_alpha2 import tray
 
         lock = tray.acquire_single_instance()
@@ -660,7 +669,7 @@ def main(argv: list[str] | None = None) -> None:
         title=APP_NAME,
         native=native,
         window_size=(1180, 860) if native else None,
-        port=args.port,
+        port=args.port or _free_port(),
         favicon=ICON if ICON.exists() else None,
         reload=False,
         show=not args.no_open,
