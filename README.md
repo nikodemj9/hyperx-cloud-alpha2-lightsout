@@ -41,10 +41,20 @@ icon to show.
 The package installs a udev rule, so the puck works without root. It also adds you to
 the `plugdev` group. Replug the puck after installing.
 
-### Windows and running from source
+### Windows installer
 
-There's no Windows installer yet. Run from source instead (Python 3.11+ for the window;
-the command line tool works on Python 3.9+):
+Tagged releases ship a Windows installer, `hyperx-alpha2-lightsout-<version>-setup.exe`,
+on the [GitHub Releases](https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout/releases)
+page. Run it. It installs for your user only (no admin rights), adds Start menu entries,
+and by default starts the tray icon at sign-in. Double-click the tray icon to open the
+color settings.
+
+The installer isn't code-signed, so SmartScreen shows "Windows protected your PC". Click
+**More info → Run anyway**.
+
+### Run from source (Windows and Linux)
+
+The command line tool works on Python 3.9+. The window needs Python 3.11+:
 
 ```powershell
 git clone https://github.com/nikodemj9/hyperx-cloud-alpha2-lightsout.git
@@ -57,8 +67,8 @@ python gui/app.py                  # the color editor window
 python -m hyperx_alpha2.cli off    # command line
 ```
 
-On Linux, activate the venv with `. .venv/bin/activate` instead. On Linux you also need
-the udev rule in `udev/` so the puck works without root.
+On Linux, activate the venv with `. .venv/bin/activate` instead, and install the udev rule in
+`udev/` so the puck works without root.
 
 Try the window without a puck: `python gui/app.py --demo`.
 
@@ -90,9 +100,10 @@ On Linux, `python gui/app.py` starts in the tray. Pass `--window` to open the wi
 directly, `--browser` to open it in your web browser, or `--demo` to try it without a
 puck.
 
-### Tray icon (Linux)
+### Tray icon (Linux and Windows)
 
-The tray icon shows the headset's state:
+The tray icon shows the headset's state. On Windows it's in the notification area (the `^`
+overflow):
 
 - **White:** mic is live.
 - **Red with a slash:** mic is muted.
@@ -115,12 +126,14 @@ The menu also has:
   disconnected.
 
 Both options are on by default. Their settings are saved in
-`~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. The ring effects are temporary:
+`~/.config/hyperx-alpha2-lightsout/tray-prefs.json` (`%APPDATA%\hyperx-alpha2-lightsout` on
+Windows). The ring effects are temporary:
 nothing is written to the puck's memory, and the ring returns to its stored mode a few
 seconds after the tray quits or the effect ends.
 
 Start the tray at login with `python -m hyperx_alpha2.cli autostart enable`. The `.deb`
-does this for you.
+and the Windows installer do this for you. On Windows, `autostart enable` writes the same
+per-user Run entry as the installer.
 
 **Blink ring on new notification** (on by default) flashes the ring blue three times
 when a desktop notification arrives. It only reads the name of the app that sent it,
@@ -165,7 +178,7 @@ developed and tested on Linux. They haven't been tried on Windows.
   near-black, which looks dark.
 - Button color changes are saved to the puck's memory. Use **Factory colors** to restore
   the original colors.
-- Tested on one Cloud Alpha 2 Wireless on Ubuntu.
+- Tested on one Cloud Alpha 2 Wireless on Ubuntu. The Windows build is newer and less tested.
 
 ## Contributing
 

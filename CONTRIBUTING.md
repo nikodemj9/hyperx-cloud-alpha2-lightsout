@@ -29,8 +29,22 @@ pip install pyinstaller
 pyinstaller hyperx-alpha2-gui.spec         # -> dist/hyperx-alpha2-lightsout(.exe)
 ```
 
-A self-built Windows `.exe` is unsigned, so SmartScreen shows "Windows protected your PC".
-Choose **More info → Run anyway**.
+### Windows installer
+
+`packaging\build-exe.ps1` builds the exe, then the installer with
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install --id JRSoftware.InnoSetup -e`
+or `choco install innosetup`). Run it from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.0
+# -> dist\hyperx-alpha2-lightsout-0.2.0-setup.exe
+```
+
+If Inno Setup is installed somewhere else, add `-Iscc "D:\path\to\ISCC.exe"`. The installer
+script is `packaging\windows\installer.iss`.
+
+The exe and installer are unsigned, so SmartScreen shows "Windows protected your PC". Choose
+**More info → Run anyway**.
 
 ### Linux `.deb`
 
