@@ -32,8 +32,8 @@ run it from source (below) or [build your own](#build-from-source).
 
 ### Windows installer
 Run the `-setup.exe`. It installs for your user only (no admin rights), adds Start menu
-entries, and by default starts the tray icon at sign-in. Double-clicking the app opens the
-color settings; the tray runs from `hyperx-alpha2-lightsout.exe --tray`. The installer is not code-signed,
+entries, and by default starts the tray icon at sign-in. Double-clicking the tray icon opens
+the color settings. The installer is not code-signed,
 so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**.
 
 ### Run from source (CLI or GUI)

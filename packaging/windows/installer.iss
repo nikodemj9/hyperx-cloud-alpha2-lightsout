@@ -45,7 +45,7 @@ Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\{#AppName} tray"; Filename: "{app}\{#AppExe}"; Parameters: "--tray"
+Name: "{group}\{#AppName} color settings"; Filename: "{app}\{#AppExe}"; Parameters: "--window"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]

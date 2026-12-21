@@ -613,8 +613,8 @@ def main(argv: list[str] | None = None) -> None:
                         help="open the colour-settings window (on Linux and Windows the app "
                              "starts in the system tray by default)")
     parser.add_argument("--tray", action="store_true",
-                        help="start the system tray icon (on Linux it is the default; on Windows "
-                             "the default is the colour-settings window)")
+                        help="start the system tray icon (the default on Linux and Windows; "
+                             "accepted for clarity)")
     parser.add_argument("--demo", action="store_true",
                         help="use an in-memory fake puck (no device access, nothing written)")
     parser.add_argument("--browser", action="store_true",
@@ -624,8 +624,7 @@ def main(argv: list[str] | None = None) -> None:
                         help="with --browser: serve the UI without opening a browser tab")
     args = parser.parse_args(argv)
 
-    tray_default = sys.platform.startswith("linux")
-    if (args.tray or tray_default) and not (args.window or args.browser or args.demo):
+    if (args.tray or sys.platform in ("linux", "win32")) and not (args.window or args.browser or args.demo):
         from hyperx_alpha2 import tray
 
         lock = tray.acquire_single_instance()
