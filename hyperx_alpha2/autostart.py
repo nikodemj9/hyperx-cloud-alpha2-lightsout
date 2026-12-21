@@ -70,7 +70,7 @@ def enable(
     dark_when_off: bool | None = None,
 ) -> str:
     """Start the tray at login. Returns where the entry was written (for display)."""
-    if sys.platform == "win32":
+    if sys.platform == "win32" and path is None:  # an explicit path always means a file
         import winreg
 
         cmd = windows_command(notify, charge_ring, dark_when_off)
@@ -84,7 +84,7 @@ def enable(
 
 
 def disable(path: Path | None = None) -> bool:
-    if sys.platform == "win32":
+    if sys.platform == "win32" and path is None:  # an explicit path always means a file
         import winreg
 
         try:
@@ -102,7 +102,7 @@ def disable(path: Path | None = None) -> bool:
 
 
 def is_enabled(path: Path | None = None) -> bool:
-    if sys.platform == "win32":
+    if sys.platform == "win32" and path is None:  # an explicit path always means a file
         import winreg
 
         try:
