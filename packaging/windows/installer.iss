@@ -45,12 +45,12 @@ Source: "..\..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\{#AppName} color settings"; Filename: "{app}\{#AppExe}"; Parameters: "--window"
+Name: "{group}\{#AppName} tray"; Filename: "{app}\{#AppExe}"; Parameters: "--tray"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
 ; Same value name and command as `hyperx-alpha2 autostart enable` (hyperx_alpha2/autostart.py).
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "HyperX Alpha 2 LightsOut"; ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "HyperX Alpha 2 LightsOut"; ValueData: """{app}\{#AppExe}"" --tray"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Start the tray icon now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Description: "Start the tray icon now"; Flags: nowait postinstall skipifsilent

@@ -44,12 +44,12 @@ def windows_command(
     exe: str | None = None,
 ) -> str:
     """Command line for the Run entry. The packaged app with no arguments starts the
-    tray (its saved options apply); from source, run the CLI's `tray` command with
+    tray (`--tray`; its saved options apply); from source, run the CLI's `tray` command with
     pythonw so no console window opens."""
     if frozen is None:
         frozen = getattr(sys, "frozen", False)
     if frozen:
-        return subprocess.list2cmdline([exe or sys.executable])
+        return subprocess.list2cmdline([exe or sys.executable, "--tray"])
     python = exe or sys.executable
     pythonw = ntpath.join(ntpath.dirname(python), "pythonw.exe")
     args = ["-m", "hyperx_alpha2.cli", "tray"] + (["--notify"] if notify else [])

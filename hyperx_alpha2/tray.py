@@ -217,7 +217,8 @@ def run(
     menu.addAction(gui_action)
     menu.addAction(charge_action)
     menu.addAction(dark_action)
-    menu.addAction(blink_action)
+    if sys.platform.startswith("linux"):  # notification blink needs dbus-monitor (Linux only)
+        menu.addAction(blink_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
@@ -398,6 +399,12 @@ def run(
         gui_timer.start()
 
     gui_action.triggered.connect(open_settings)
+    # Double-clicking the tray icon opens the same settings window.
+    tray.activated.connect(
+        lambda reason: open_settings()
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick
+        else None
+    )
 
     watcher = events.Watcher(bridge.event.emit)
     watcher.start()

@@ -26,7 +26,7 @@ class ConfigDirTests(unittest.TestCase):
 class WindowsAutostartTests(unittest.TestCase):
     def test_packaged_app_runs_with_no_arguments(self):
         cmd = autostart.windows_command(frozen=True, exe=r"C:\Program Files\HyperX\hyperx-alpha2-lightsout.exe")
-        self.assertEqual(cmd, r'"C:\Program Files\HyperX\hyperx-alpha2-lightsout.exe"')
+        self.assertEqual(cmd, r'"C:\Program Files\HyperX\hyperx-alpha2-lightsout.exe" --tray')
 
     def test_source_install_uses_pythonw_and_the_tray_command(self):
         exe = r"C:\Venvs\hx\Scripts\python.exe"
