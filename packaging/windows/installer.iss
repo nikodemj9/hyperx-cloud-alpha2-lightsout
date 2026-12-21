@@ -1,6 +1,6 @@
 ; Inno Setup script for the Windows installer (per-user, no admin rights needed).
 ; Build on Windows after PyInstaller has produced dist\hyperx-alpha2-lightsout.exe:
-;   ISCC.exe /DAppVersion=0.2.0 packaging\windows\installer.iss
+;   ISCC.exe /DAppVersion=0.2.1 packaging\windows\installer.iss
 ; Output: dist\hyperx-alpha2-lightsout-<version>-setup.exe
 
 #ifndef AppVersion
