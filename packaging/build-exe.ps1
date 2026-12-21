@@ -17,15 +17,16 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 # 2. Installer (dist\hyperx-alpha2-lightsout-<version>-setup.exe).
 # Inno Setup can install per-user or per-machine, so check each place it is commonly put.
 if (-not $Iscc) { $Iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }
-$candidates = @(
-  (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
-  (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
-  (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
-)
-if (-not $Iscc) { $Iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+# Any version ("Inno Setup 6", "Inno Setup 7", ...) in any of those folders.
+$roots = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, (Join-Path $env:LOCALAPPDATA "Programs")) | Where-Object { $_ }
+if (-not $Iscc) {
+  $Iscc = $roots | ForEach-Object { Get-ChildItem -Path $_ -Filter "Inno Setup *" -Directory -ErrorAction SilentlyContinue } |
+    Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName "ISCC.exe" } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 $iscc = $Iscc
 if (-not $iscc -or -not (Test-Path $iscc)) {
-  throw "Inno Setup 6 not found. Install it with 'winget install --id JRSoftware.InnoSetup -e' (or 'choco install innosetup' from an admin shell), or from https://jrsoftware.org/isdl.php, then run this again. The exe is already built in dist\."
+  throw "Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php, or with 'winget install --id JRSoftware.InnoSetup -e' if winget works, then run this again. The exe is already built in dist\."
 }
 & $iscc "/DAppVersion=$Version" "packaging\windows\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
