@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nicegui import app, run, ui  # noqa: E402
 
-from hyperx_alpha2 import colors, control, editor, flash  # noqa: E402
+from hyperx_alpha2 import colors, control, editor, flash, paths  # noqa: E402
 from hyperx_alpha2.demo import DemoBackend  # noqa: E402
 
 log = logging.getLogger("hyperx_alpha2.gui")
@@ -61,11 +61,7 @@ ICON = _resource_root() / "assets" / "icon_256.png"
 
 
 def _config_dir() -> Path:
-    if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home())) / APP_ID
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP_ID
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / APP_ID
+    return paths.config_dir()
 
 
 class Settings:
@@ -614,8 +610,8 @@ def main(argv: list[str] | None = None) -> None:
         faulthandler.register(signal.SIGUSR1, all_threads=True)
     parser = argparse.ArgumentParser(description=APP_NAME)
     parser.add_argument("--window", action="store_true",
-                        help="open the colour-settings window (on Linux the app starts in the "
-                             "system tray by default)")
+                        help="open the colour-settings window (on Linux and Windows the app "
+                             "starts in the system tray by default)")
     parser.add_argument("--demo", action="store_true",
                         help="use an in-memory fake puck (no device access, nothing written)")
     parser.add_argument("--browser", action="store_true",
@@ -625,7 +621,7 @@ def main(argv: list[str] | None = None) -> None:
                         help="with --browser: serve the UI without opening a browser tab")
     args = parser.parse_args(argv)
 
-    if sys.platform.startswith("linux") and not (args.window or args.browser or args.demo):
+    if sys.platform in ("linux", "win32") and not (args.window or args.browser or args.demo):
         from hyperx_alpha2 import tray
 
         lock = tray.acquire_single_instance()

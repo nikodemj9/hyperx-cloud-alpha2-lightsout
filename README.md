@@ -13,8 +13,8 @@ the puck's HID protocol directly so you can:
 - Read the headset's **battery level** and **mic mute state**, and **mute or unmute
   the mic from the PC**, from the CLI or a Linux **system tray icon**.
 
-Available as a small **GUI** or a **CLI**, on Linux and Windows. The tray icon is
-Linux only.
+Available as a small **GUI** or a **CLI**, on Linux and Windows, with the tray icon on
+both.
 
 > This is a fork of [peroxy/hyperx-cloud-alpha2-lightsout](https://github.com/peroxy/hyperx-cloud-alpha2-lightsout)
 > (MIT). It replaces the Tkinter GUI with a NiceGUI app and adds the headset battery,
@@ -26,8 +26,14 @@ Linux only.
 
 ## Install
 
-There are no prebuilt packages for this fork yet. Run it from source (below), or
-[build your own](#build-from-source) standalone binary or Linux `.deb`.
+Tagged releases ship a Linux `.deb` and a Windows installer
+(`hyperx-alpha2-lightsout-<version>-setup.exe`) on the GitHub Releases page. You can also
+run it from source (below) or [build your own](#build-from-source).
+
+### Windows installer
+Run the `-setup.exe`. It installs for your user only (no admin rights), adds Start menu
+entries, and by default starts the tray icon at sign-in. The installer is not code-signed,
+so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**.
 
 ### Run from source (CLI or GUI)
 The CLI works anywhere Python 3.9+ runs; the GUI needs Python 3.11+:
@@ -106,11 +112,14 @@ tool doesn't write anything to flash for it, and whether the headset keeps it ac
 power cycle hasn't been checked. They were developed and tested on Linux; `battery` and `mic`
 use the same HID access as the rest of the CLI, but haven't been tried on Windows.
 
-### Tray icon (Linux)
+### Tray icon (Linux and Windows)
 
 ```bash
 python -m hyperx_alpha2.cli tray           # add --notify for desktop notifications
 ```
+
+On Windows the icon is in the notification area (the `^` overflow). `autostart enable`
+writes the same per-user Run entry as the installer's start-at-sign-in option.
 
 Shows a headset icon with a boom mic (white = live, red with a slash = muted, grey =
 not read yet, dim with a "−" badge = headset off or disconnected), with the
@@ -125,11 +134,11 @@ one-time "battery low" warning at 15%.
 The tray menu also has **Color settings…**, which opens the GUI window (the tray
 leaves the puck alone while it is open), and two checkable options: **Charging
 indicator on ring** and **Dark ring when headset is off**. Both are on by default and
-are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json`. Running
-`python gui/app.py` on Linux now starts in the tray; pass `--window` (or `--browser`,
-`--demo`) to open the window directly.
+are saved in `~/.config/hyperx-alpha2-lightsout/tray-prefs.json` (`%APPDATA%\hyperx-alpha2-lightsout` on
+Windows). Running `python gui/app.py` on Linux or Windows starts in the tray; pass
+`--window` (or `--browser`, `--demo`) to open the window directly.
 
-**Blink ring on new notification** (also on by default) flashes the ring blue three
+**Blink ring on new notification** (Linux only for now, on by default there) flashes the ring blue three
 times when a desktop notification arrives. It watches the session bus with
 `dbus-monitor` (Ubuntu: `sudo apt install dbus-bin` if missing), ignores updates to
 existing notifications and the tray's own toasts, skips GNOME Do Not Disturb, and
@@ -147,7 +156,8 @@ The dark-ring option keeps the ring dark while the headset is off or disconnecte
 streaming black live frames (one per second) from the tray. Nothing is written to
 flash, so the ring goes back to normal once the tray quits or the headset returns.
 
-It needs PyQt6 (already installed with the GUI requirements on Linux) and a tray host.
+It needs PyQt6 (installed with the GUI requirements on Linux and by `requirements.txt` on
+Windows) and a tray host.
 On GNOME that means the AppIndicator extension (Ubuntu:
 `gnome-shell-extension-appindicator`). If the puck is attached to a virtual machine,
 Linux can't see it and the tray shows the last known state until it comes back.
@@ -185,11 +195,19 @@ pip install pyinstaller
 pyinstaller hyperx-alpha2-gui.spec         # -> dist/hyperx-alpha2-lightsout(.exe)
 ```
 
+On Windows, `packaging\build-exe.ps1` builds the exe and then the installer with
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) (`choco install innosetup`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-exe.ps1 -Version 0.2.0
+# -> dist\hyperx-alpha2-lightsout-0.2.0-setup.exe
+```
+
 To build the Linux `.deb` (binary + udev rule + menu icon + launcher), see the
 packaging steps in [`packaging/`](packaging/build-deb.sh). Installing it also installs
 the udev rule and adds you to `plugdev`.
 
-A self-built Windows `.exe` is unsigned, so SmartScreen shows "Windows protected your
+The Windows installer and exe are unsigned, so SmartScreen shows "Windows protected your
 PC" → click **More info → Run anyway**.
 
 ## Notes

@@ -1,12 +1,16 @@
-"""Start the tray at login via an XDG autostart entry (Linux)."""
+"""Start the tray at login: an XDG autostart entry on Linux, a per-user Run entry on Windows."""
 from __future__ import annotations
 
+import ntpath
 import os
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
 NAME = "hyperx-alpha2-tray.desktop"
+WIN_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+WIN_VALUE = "HyperX Alpha 2 LightsOut"  # the installer writes the same value name
 
 
 def desktop_path() -> Path:
@@ -31,19 +35,64 @@ def entry(notify: bool = False, charge_ring: bool | None = None, dark_when_off: 
     )
 
 
+def windows_command(
+    notify: bool = False,
+    charge_ring: bool | None = None,
+    dark_when_off: bool | None = None,
+    *,
+    frozen: bool | None = None,
+    exe: str | None = None,
+) -> str:
+    """Command line for the Run entry. The packaged app with no arguments starts the
+    tray (its saved options apply); from source, run the CLI's `tray` command with
+    pythonw so no console window opens."""
+    if frozen is None:
+        frozen = getattr(sys, "frozen", False)
+    if frozen:
+        return subprocess.list2cmdline([exe or sys.executable])
+    python = exe or sys.executable
+    pythonw = ntpath.join(ntpath.dirname(python), "pythonw.exe")
+    args = ["-m", "hyperx_alpha2.cli", "tray"] + (["--notify"] if notify else [])
+    args += _flag("charge-ring", charge_ring) + _flag("dark-when-off", dark_when_off)
+    return subprocess.list2cmdline([pythonw if Path(pythonw).exists() else python, *args])
+
+
+def _win_key(access: int):
+    import winreg
+
+    return winreg.OpenKey(winreg.HKEY_CURRENT_USER, WIN_RUN_KEY, 0, access)
+
+
 def enable(
     notify: bool = False,
     path: Path | None = None,
     charge_ring: bool | None = None,
     dark_when_off: bool | None = None,
-) -> Path:
+) -> str:
+    """Start the tray at login. Returns where the entry was written (for display)."""
+    if sys.platform == "win32":
+        import winreg
+
+        cmd = windows_command(notify, charge_ring, dark_when_off)
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, WIN_RUN_KEY) as key:
+            winreg.SetValueEx(key, WIN_VALUE, 0, winreg.REG_SZ, cmd)
+        return f"HKCU\\{WIN_RUN_KEY}\\{WIN_VALUE}"
     path = path or desktop_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(entry(notify, charge_ring, dark_when_off))
-    return path
+    return str(path)
 
 
 def disable(path: Path | None = None) -> bool:
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with _win_key(winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key, WIN_VALUE)
+        except FileNotFoundError:
+            return False
+        return True
     path = path or desktop_path()
     try:
         path.unlink()
@@ -53,4 +102,13 @@ def disable(path: Path | None = None) -> bool:
 
 
 def is_enabled(path: Path | None = None) -> bool:
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with _win_key(winreg.KEY_READ) as key:
+                winreg.QueryValueEx(key, WIN_VALUE)
+        except FileNotFoundError:
+            return False
+        return True
     return (path or desktop_path()).exists()
