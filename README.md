@@ -67,8 +67,14 @@ python gui/app.py                  # the color editor window
 python -m hyperx_alpha2.cli off    # command line
 ```
 
-On Linux, activate the venv with `. .venv/bin/activate` instead, and install the udev rule in
-`udev/` so the puck works without root.
+On Linux, activate the venv with `. .venv/bin/activate` instead. Running from source also
+needs the udev rule so the puck works without root:
+
+```bash
+sudo cp udev/99-hyperx-alpha2.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo usermod -aG plugdev $USER      # then log out/in; replug the puck
+```
 
 Try the window without a puck: `python gui/app.py --demo`.
 

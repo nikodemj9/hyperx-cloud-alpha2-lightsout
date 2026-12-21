@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass
 from typing import Callable, Iterable, Iterator
@@ -24,7 +25,8 @@ class Notification:
 
 
 def available() -> bool:
-    return shutil.which("dbus-monitor") is not None
+    """True on Linux with dbus-monitor. Windows has no equivalent here yet."""
+    return sys.platform.startswith("linux") and shutil.which("dbus-monitor") is not None
 
 
 def parse_stream(lines: Iterable[str]) -> Iterator[Notification]:
